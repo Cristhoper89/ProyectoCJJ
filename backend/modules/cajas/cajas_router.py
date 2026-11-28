@@ -67,7 +67,7 @@ async def change_caja_state(
     if current_user["role_name"] not in ["Administrador", "Cajero"]:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acceso denegado. Rol insuficiente.")
     service = CajasService(db)
-    return await service.cambiar_estado_caja(caja_id, new_state)
+    return await service.cambiar_estado_caja(caja_id, new_state, current_user["id"])
 
 
 @router.post("/{caja_id}/cierre", response_model=CajasResponse, status_code=status.HTTP_200_OK)
@@ -79,7 +79,7 @@ async def close_caja(
     if current_user["role_name"] not in ["Administrador", "Cajero"]:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acceso denegado. Rol insuficiente.")
     service = CajasService(db)
-    return await service.cerrar_caja(caja_id)
+    return await service.cerrar_caja(caja_id, usuario_id=current_user["id"])
 
 
 @router.get("/{caja_id}/comprobante", response_model=CajasComprobanteResponse, status_code=status.HTTP_200_OK)
@@ -104,4 +104,4 @@ async def close_and_open_caja(
     if current_user["role_name"] not in ["Administrador", "Cajero"]:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acceso denegado. Rol insuficiente.")
     service = CajasService(db)
-    return await service.cerrar_caja(caja_id, data)
+    return await service.cerrar_caja(caja_id, data, current_user["id"])

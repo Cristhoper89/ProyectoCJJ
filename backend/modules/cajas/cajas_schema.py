@@ -23,6 +23,8 @@ class CajasCreate(CajasBase):
 
 class CajasResponse(CajasBase):
     id: int
+    fecha_apertura: Optional[datetime] = Field(None, description="Fecha y hora exactas de apertura")
+    fecha_cierre: Optional[datetime] = Field(None, description="Fecha y hora exactas de cierre")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -59,6 +61,8 @@ class CajasCierreAperturaResponse(BaseModel):
 class CajasComprobanteCajaResponse(BaseModel):
     id: int
     fecha: date | datetime | None = None
+    fecha_apertura: Optional[datetime] = None
+    fecha_cierre: Optional[datetime] = None
     ingresos_efectivo: Optional[float] = None
     ingresos_tarjeta: Optional[float] = None
     ingresos_transferencia: Optional[float] = None
@@ -76,6 +80,12 @@ class CajasComprobanteCajaResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class CajasComprobanteUsuario(BaseModel):
+    nombre: Optional[str] = None
+    username: str
+    email: str
+
+
 class CajasComprobanteResponse(BaseModel):
     caja: CajasComprobanteCajaResponse
     ventas: Decimal
@@ -85,3 +95,6 @@ class CajasComprobanteResponse(BaseModel):
     gastos: Decimal
     descuentos: Optional[Decimal]
     balance_final: Decimal
+    factura_inicial: Optional[int]
+    factura_final: Optional[int]
+    usuario_cierre: Optional[CajasComprobanteUsuario]
