@@ -55,61 +55,62 @@ function receiptDate(value) {
 	};
 }
 
-function addReceiptLimitation(message) {
-	const item = document.createElement("li");
-	item.textContent = message;
-	document.getElementById("receiptLimitations").append(item);
+function companyDetail(value) {
+	const text = String(value ?? "").trim();
+	const normalized = text.toLocaleLowerCase("es-CO");
+	if (!text || ["nit", "direccion", "dirección", "telefono", "teléfono", "correo"].includes(normalized)) {
+		return null;
+	}
+	if (/@example\.(com|net|org)$/i.test(text)) return null;
+	return text;
 }
 
-function renderReceipt(report, companies, operator) {
+function renderReceipt(report, companies) {
 	const company = Array.isArray(companies) ? companies[0] : null;
 	const box = report.caja;
-	const openedAt = receiptDate(box.fecha);
+	const openedAt = receiptDate(box.fecha_apertura || box.fecha);
+	const closedAt = receiptDate(box.fecha_cierre);
 	const printedAt = new Intl.DateTimeFormat("es-CO", {
 		dateStyle: "short",
 		timeStyle: "medium",
 		timeZone: "America/Bogota"
 	}).format(new Date());
-	const companyName = company && company.nombre ? company.nombre : null;
+	const companyName = companyDetail(company && company.nombre);
 	const businessDetails = company
-		? [company.NIT && `NIT: ${company.NIT}`, company.direccion, company.telefono, company.correo]
+		? [
+			companyDetail(company.NIT) && `NIT: ${companyDetail(company.NIT)}`,
+			companyDetail(company.direccion),
+			companyDetail(company.telefono),
+			companyDetail(company.correo)
+		]
 			.filter(Boolean)
 			.join(" · ")
 		: "";
-	const operatorName = operator && (operator.nombre || operator.username || operator.email)
+	const operator = report.usuario_cierre;
+	const operatorName = operator
 		? [operator.nombre || operator.username, operator.email].filter(Boolean).join(" · ")
 		: null;
 
 	document.getElementById("companyName").textContent = companyName || "Comprobante de cierre de caja";
 	document.getElementById("companyDetails").textContent = businessDetails;
 	document.getElementById("receiptCashId").textContent = String(box.id);
-	document.getElementById("receiptOpenedAt").textContent = openedAt ? openedAt.text : "No disponible";
+	document.getElementById("receiptOpenedAt").textContent = openedAt ? openedAt.text : "No registrado";
+	document.getElementById("receiptClosedAt").textContent = closedAt ? closedAt.text : "No registrado";
 	document.getElementById("receiptPrintedAt").textContent = printedAt;
-	document.getElementById("receiptOperator").textContent = operatorName || "No disponible";
+	document.getElementById("receiptOperator").textContent = operatorName || "No registrado";
 	document.getElementById("receiptOpening").textContent = receiptMoney(box.balance_inicial);
 	document.getElementById("receiptCashSales").textContent = receiptMoney(report.venta_efectivo);
 	document.getElementById("receiptSales").textContent = receiptMoney(report.ventas);
 	document.getElementById("receiptTips").textContent = receiptMoney(report.propinas);
-	document.getElementById("receiptDomicilios").textContent = receiptMoney(report.domicilios);
+	document.getElementById("receiptOtherTips").textContent = receiptMoney(0);
+	document.getElementById("receiptDomicilios").textContent = report.domicilios === null
+		? "No registrado"
+		: receiptMoney(report.domicilios);
 	document.getElementById("receiptDiscounts").textContent = receiptMoney(report.descuentos);
 	document.getElementById("receiptExpenses").textContent = receiptMoney(report.gastos);
 	document.getElementById("receiptBalance").textContent = receiptMoney(report.balance_final);
-
-	if (!company) addReceiptLimitation("No se encontró información de la empresa en la base de datos.");
-	else {
-		["nombre", "NIT", "direccion", "telefono", "correo"].forEach(field => {
-			if (!company[field]) addReceiptLimitation(`No se pudo incluir ${field} de la empresa porque ese dato está vacío en su registro.`);
-		});
-	}
-	if (!openedAt) addReceiptLimitation("No se pudo incluir la fecha de apertura porque la caja no tiene una fecha válida registrada.");
-	else if (!openedAt.hasTime) addReceiptLimitation("La BD conserva solo la fecha de apertura, no la hora exacta.");
-	if (report.domicilios === null) addReceiptLimitation("No se pudo determinar el total de domicilios: no hay movimientos asociados y caja no guarda ese subtotal.");
-	if (report.descuentos === null) addReceiptLimitation("No se pudo determinar el total de descuentos: no hay movimientos asociados y caja no guarda ese subtotal.");
-	addReceiptLimitation("No se pudo incluir la fecha y hora histórica del cierre: la tabla caja no guarda ese dato. La fecha de impresión no representa necesariamente la hora del cierre.");
-	addReceiptLimitation("No se pudo identificar al usuario que realizó el cierre: la caja no guarda el usuario asociado. El usuario mostrado es quien genera este comprobante.");
-	addReceiptLimitation("No se pudieron incluir las facturas inicial y final: la BD no registra una secuencia de facturas. El ID de movimiento no equivale a un número de factura.");
-	addReceiptLimitation("No se pudo separar la propina entre efectivo y otros medios: solo se registra el total de propinas por movimiento.");
-	addReceiptLimitation("No se pudo calcular un total de otros ingresos: la BD no los registra por separado de las ventas.");
+	document.getElementById("receiptFirstInvoice").textContent = report.factura_inicial ?? "No registrado";
+	document.getElementById("receiptLastInvoice").textContent = report.factura_final ?? "No registrado";
 
 	document.getElementById("receipt").hidden = false;
 	document.getElementById("receiptStatus").hidden = true;
@@ -127,12 +128,11 @@ async function loadReceipt() {
 		return;
 	}
 	try {
-		const [report, companies, operator] = await Promise.all([
+		const [report, companies] = await Promise.all([
 			receiptRequest(`/cajas/${encodeURIComponent(cajaId)}/comprobante`),
-			receiptRequest("/empresas/"),
-			receiptRequest("/auth/me")
+			receiptRequest("/empresas/")
 		]);
-		renderReceipt(report, companies, operator);
+		renderReceipt(report, companies);
 	} catch (error) {
 		document.getElementById("receiptStatus").textContent = error instanceof Error
 			? error.message

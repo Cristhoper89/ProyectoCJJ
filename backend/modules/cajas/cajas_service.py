@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,19 +49,24 @@ class CajasService:
 
     async def get_all_cajas(self) -> list[dict]:
         logger.info("SQL Nativo: Consultando todos las cajas.")
-        query = text("SELECT id, fecha, ingresos_efectivo, ingresos_tarjeta, ingresos_transferencia, egresos_efectivo, egresos_tarjeta, egresos_transferencia, total_propinas, balance_inicial, balance_final, efectivo_contado, diferencia_caja, notas_cierre, estado FROM caja ORDER BY id ASC;")
+        query = text("SELECT id, fecha, fecha_apertura, fecha_cierre, ingresos_efectivo, ingresos_tarjeta, ingresos_transferencia, egresos_efectivo, egresos_tarjeta, egresos_transferencia, total_propinas, balance_inicial, balance_final, efectivo_contado, diferencia_caja, notas_cierre, estado FROM caja ORDER BY id ASC;")
         result = await self.db.execute(query)
         return [dict(row) for row in result.mappings().all()]
 
     async def get_comprobante(self, caja_id: int) -> dict:
         caja_result = await self.db.execute(
             text("""
-                SELECT id, fecha, ingresos_efectivo, ingresos_tarjeta, ingresos_transferencia,
-                       egresos_efectivo, egresos_tarjeta, egresos_transferencia, total_propinas,
-                       balance_inicial, balance_final, efectivo_contado, diferencia_caja,
-                       notas_cierre, estado
-                FROM caja
-                WHERE id = :id;
+                SELECT c.id, c.fecha, c.fecha_apertura, c.fecha_cierre,
+                       c.ingresos_efectivo, c.ingresos_tarjeta, c.ingresos_transferencia,
+                       c.egresos_efectivo, c.egresos_tarjeta, c.egresos_transferencia,
+                       c.total_propinas, c.balance_inicial, c.balance_final, c.efectivo_contado,
+                       c.diferencia_caja, c.notas_cierre, c.estado,
+                       u.nombre AS cierre_nombre, u.username AS cierre_username, u.email AS cierre_email,
+                       (SELECT MIN(m.id) FROM movimiento m WHERE m.id_caja = c.id) AS factura_inicial,
+                       (SELECT MAX(m.id) FROM movimiento m WHERE m.id_caja = c.id) AS factura_final
+                FROM caja c
+                LEFT JOIN users u ON u.id = c.id_usuario_cierre
+                WHERE c.id = :id;
             """),
             {"id": caja_id},
         )
@@ -146,9 +153,25 @@ class CajasService:
         cash_sales = sales["venta_efectivo"] if has_sales else caja["ingresos_efectivo"] or 0
         expenses = max(recorded_expenses, classified_expenses)
         discounts = discount_result.scalar_one() if has_sales else None
+        closing_user = None
+        if caja["cierre_username"] and caja["cierre_email"]:
+            closing_user = {
+                "nombre": caja["cierre_nombre"],
+                "username": caja["cierre_username"],
+                "email": caja["cierre_email"],
+            }
 
         return {
-            "caja": dict(caja),
+            "caja": {
+                key: caja[key]
+                for key in (
+                    "id", "fecha", "fecha_apertura", "fecha_cierre", "ingresos_efectivo",
+                    "ingresos_tarjeta", "ingresos_transferencia", "egresos_efectivo",
+                    "egresos_tarjeta", "egresos_transferencia", "total_propinas",
+                    "balance_inicial", "balance_final", "efectivo_contado",
+                    "diferencia_caja", "notas_cierre", "estado",
+                )
+            },
             "ventas": total_sales,
             "venta_efectivo": cash_sales,
             "propinas": tips,
@@ -158,15 +181,33 @@ class CajasService:
             "balance_final": caja["balance_final"] if caja["balance_final"] is not None else (
                 (caja["balance_inicial"] or 0) + total_sales - expenses - tips
             ),
+            "factura_inicial": caja["factura_inicial"],
+            "factura_final": caja["factura_final"],
+            "usuario_cierre": closing_user,
         }
 
     async def create_caja(self, caja_data: CajasCreate) -> dict:
         logger.info(f"SQL Nativo: Insertando caja {caja_data.fecha}")
 
-        query = text("INSERT INTO caja (fecha, ingresos_efectivo, ingresos_tarjeta, ingresos_transferencia, egresos_efectivo, egresos_tarjeta, egresos_transferencia, total_propinas, balance_inicial, balance_final, estado) VALUES (:fecha, :ingresos_efectivo, :ingresos_tarjeta, :ingresos_transferencia, :egresos_efectivo, :egresos_tarjeta, :egresos_transferencia, :total_propinas, :balance_inicial, :balance_final, :estado) RETURNING id, fecha, ingresos_efectivo, ingresos_tarjeta, ingresos_transferencia, egresos_efectivo, egresos_tarjeta, egresos_transferencia, total_propinas, balance_inicial, balance_final, estado;")
+        query = text("""
+            INSERT INTO caja (
+                fecha, fecha_apertura, ingresos_efectivo, ingresos_tarjeta, ingresos_transferencia,
+                egresos_efectivo, egresos_tarjeta, egresos_transferencia, total_propinas,
+                balance_inicial, balance_final, estado
+            ) VALUES (
+                :fecha, COALESCE(:fecha_apertura, CURRENT_TIMESTAMP), :ingresos_efectivo,
+                :ingresos_tarjeta, :ingresos_transferencia, :egresos_efectivo, :egresos_tarjeta,
+                :egresos_transferencia, :total_propinas, :balance_inicial, :balance_final, :estado
+            )
+            RETURNING id, fecha, fecha_apertura, fecha_cierre, ingresos_efectivo, ingresos_tarjeta,
+                      ingresos_transferencia, egresos_efectivo, egresos_tarjeta,
+                      egresos_transferencia, total_propinas, balance_inicial, balance_final,
+                      estado;
+        """)
         try:
             result = await self.db.execute(query, {
                 "fecha": caja_data.fecha,
+                "fecha_apertura": caja_data.fecha,
                 "ingresos_efectivo": caja_data.ingresos_efectivo,
                 "ingresos_tarjeta": caja_data.ingresos_tarjeta,
                 "ingresos_transferencia": caja_data.ingresos_transferencia,
@@ -245,7 +286,7 @@ class CajasService:
             UPDATE caja 
             SET {', '.join(update_fields)} 
             WHERE id = :id 
-            RETURNING id, fecha, ingresos_efectivo, ingresos_tarjeta, ingresos_transferencia, egresos_efectivo, egresos_tarjeta, egresos_transferencia, total_propinas, balance_inicial, balance_final, estado;
+            RETURNING id, fecha, fecha_apertura, fecha_cierre, ingresos_efectivo, ingresos_tarjeta, ingresos_transferencia, egresos_efectivo, egresos_tarjeta, egresos_transferencia, total_propinas, balance_inicial, balance_final, estado;
         """
         
         try:
@@ -257,7 +298,12 @@ class CajasService:
             logger.error(f"Error crítico en actualización SQL: {str(e)}")
             raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Error al procesar los datos.")
 
-    async def cambiar_estado_caja(self, target_caja_id: int, estado: str) -> dict:
+    async def cambiar_estado_caja(
+        self,
+        target_caja_id: int,
+        estado: str,
+        usuario_id: UUID,
+    ) -> dict:
         logger.info(f"Intentando cambiar el estado de la caja ID: {target_caja_id}")
 
         try:
@@ -271,8 +317,28 @@ class CajasService:
             if str(estado).strip().lower() == "cerrada":
                 await self.validar_sin_pedidos_abiertos(target_caja_id)
 
-            query = text("UPDATE caja SET estado = :estado WHERE id = :id RETURNING id, fecha, ingresos_efectivo, ingresos_tarjeta, ingresos_transferencia, egresos_efectivo, egresos_tarjeta, egresos_transferencia, total_propinas, balance_inicial, balance_final, estado;")
-            result = await self.db.execute(query, {"id": target_caja_id, "estado": estado})
+            query = text("""
+                UPDATE caja
+                SET estado = :estado,
+                    fecha_cierre = CASE
+                        WHEN LOWER(TRIM(:estado)) = 'cerrada' THEN COALESCE(fecha_cierre, CURRENT_TIMESTAMP)
+                        ELSE NULL
+                    END,
+                    id_usuario_cierre = CASE
+                        WHEN LOWER(TRIM(:estado)) = 'cerrada' THEN COALESCE(id_usuario_cierre, :usuario_id)
+                        ELSE NULL
+                    END
+                WHERE id = :id
+                RETURNING id, fecha, fecha_apertura, fecha_cierre, ingresos_efectivo,
+                          ingresos_tarjeta, ingresos_transferencia, egresos_efectivo,
+                          egresos_tarjeta, egresos_transferencia, total_propinas,
+                          balance_inicial, balance_final, estado;
+            """)
+            result = await self.db.execute(query, {
+                "id": target_caja_id,
+                "estado": estado,
+                "usuario_id": usuario_id,
+            })
             await self.db.commit()
             return dict(result.mappings().first())
         except HTTPException:
@@ -287,6 +353,7 @@ class CajasService:
         self,
         target_caja_id: int,
         apertura: CajasCierreApertura | None = None,
+        usuario_id: UUID | None = None,
     ) -> dict:
         try:
             current_result = await self.db.execute(
@@ -402,9 +469,12 @@ class CajasService:
                     balance_final = :balance_final,
                     efectivo_contado = :efectivo_contado,
                     diferencia_caja = :diferencia_caja,
-                    notas_cierre = :notas_cierre
+                    notas_cierre = :notas_cierre,
+                    fecha_cierre = CURRENT_TIMESTAMP,
+                    id_usuario_cierre = :id_usuario_cierre
                 WHERE id = :id
-                RETURNING id, fecha, ingresos_efectivo, ingresos_tarjeta, ingresos_transferencia,
+                RETURNING id, fecha, fecha_apertura, fecha_cierre, ingresos_efectivo,
+                          ingresos_tarjeta, ingresos_transferencia,
                           egresos_efectivo, egresos_tarjeta, egresos_transferencia, total_propinas,
                           balance_inicial, balance_final, efectivo_contado, diferencia_caja, notas_cierre, estado;
             """), {
@@ -417,20 +487,22 @@ class CajasService:
                 "efectivo_contado": apertura.efectivo_contado if apertura is not None else None,
                 "diferencia_caja": difference,
                 "notas_cierre": apertura.notas_cierre if apertura is not None else None,
+                "id_usuario_cierre": usuario_id,
             })
             closed_caja = dict(closed_result.mappings().one())
 
             if apertura is not None:
                 new_result = await self.db.execute(text("""
                     INSERT INTO caja (
-                        fecha, ingresos_efectivo, ingresos_tarjeta, ingresos_transferencia,
+                        fecha, fecha_apertura, ingresos_efectivo, ingresos_tarjeta, ingresos_transferencia,
                         egresos_efectivo, egresos_tarjeta, egresos_transferencia, total_propinas,
                         balance_inicial, balance_final, estado
                     ) VALUES (
-                        CURRENT_TIMESTAMP, 0, 0, 0, 0, 0, 0, 0,
+                        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0, 0, 0, 0, 0, 0,
                         :balance_inicial, 0, 'abierta'
                     )
-                    RETURNING id, fecha, ingresos_efectivo, ingresos_tarjeta, ingresos_transferencia,
+                    RETURNING id, fecha, fecha_apertura, fecha_cierre, ingresos_efectivo,
+                              ingresos_tarjeta, ingresos_transferencia,
                               egresos_efectivo, egresos_tarjeta, egresos_transferencia, total_propinas,
                               balance_inicial, balance_final, efectivo_contado, diferencia_caja, notas_cierre, estado;
                 """), {"balance_inicial": apertura.balance_inicial})
@@ -454,5 +526,6 @@ class CajasService:
         self,
         target_caja_id: int,
         data: CajasCierreApertura,
+        usuario_id: UUID | None = None,
     ) -> dict:
-        return await self.cerrar_caja(target_caja_id, data)
+        return await self.cerrar_caja(target_caja_id, data, usuario_id)

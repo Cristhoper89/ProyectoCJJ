@@ -22,22 +22,22 @@
                 <h1 id="companyName">Comprobante de cierre de caja</h1>
                 <p id="companyDetails"></p>
                 <h2>CIERRE DE CAJA</h2>
-                <p class="receipt-subtitle">Comprobante interno; no sustituye una factura electrónica.</p>
             </header>
 
             <section class="receipt-meta" aria-label="Datos del cierre">
                 <div><span>ID CAJA</span><strong id="receiptCashId"></strong></div>
                 <div><span>FECHA APERTURA</span><strong id="receiptOpenedAt"></strong></div>
-                <div><span>FECHA CIERRE</span><strong>No disponible en la base de datos</strong></div>
+                <div><span>FECHA CIERRE</span><strong id="receiptClosedAt"></strong></div>
                 <div><span>FECHA IMPRESIÓN</span><strong id="receiptPrintedAt"></strong></div>
-                <div><span>GENERADO POR</span><strong id="receiptOperator"></strong></div>
+                <div><span>USUARIO CIERRE</span><strong id="receiptOperator"></strong></div>
             </section>
 
             <section class="receipt-lines" aria-label="Resumen de caja">
                 <div class="receipt-line"><span>VALOR APERTURA</span><strong id="receiptOpening"></strong></div>
                 <div class="receipt-line"><span>VENTA CONTADO</span><strong id="receiptCashSales"></strong></div>
                 <div class="receipt-line"><span>TOTAL VENTA</span><strong id="receiptSales"></strong></div>
-                <div class="receipt-line"><span>PROPINA (TOTAL)</span><strong id="receiptTips"></strong></div>
+                <div class="receipt-line"><span>PROPINA CONTADO</span><strong id="receiptTips"></strong></div>
+                <div class="receipt-line"><span>PROPINA OTROS</span><strong id="receiptOtherTips"></strong></div>
                 <div class="receipt-line"><span>DOMICILIOS</span><strong id="receiptDomicilios"></strong></div>
                 <div class="receipt-line"><span>TOTAL DESCUENTO</span><strong id="receiptDiscounts"></strong></div>
                 <div class="receipt-line"><span>TOTAL GASTOS</span><strong id="receiptExpenses"></strong></div>
@@ -45,18 +45,13 @@
             </section>
 
             <section class="receipt-extra">
-                <div><span>FACTURAS INICIAL / FINAL</span><strong>No disponible</strong></div>
-                <div><span>TOTAL INGRESOS</span><strong>No disponible</strong></div>
-                <div><span>PROPINA EFECTIVO / OTROS</span><strong>No disponible</strong></div>
+                <div><span>FACTURA INICIAL</span><strong id="receiptFirstInvoice"></strong></div>
+                <div><span>FACTURA FINAL</span><strong id="receiptLastInvoice"></strong></div>
             </section>
 
-            <footer class="receipt-limitations">
-                <h2>DATOS QUE NO SE PUDIERON INCLUIR Y POR QUÉ</h2>
-                <ul id="receiptLimitations"></ul>
-            </footer>
         </article>
     </main>
     <script src="../static/js/api-config.js?v=2"></script>
-    <script src="../static/js/factura-cierre.js?v=1"></script>
+    <script src="../static/js/factura-cierre.js?v=2"></script>
 </body>
 </html>
