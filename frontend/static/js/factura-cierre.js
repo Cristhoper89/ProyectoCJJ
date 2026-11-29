@@ -100,6 +100,8 @@ function renderReceipt(report, companies) {
 	document.getElementById("receiptOperator").textContent = operatorName || "No registrado";
 	document.getElementById("receiptOpening").textContent = receiptMoney(box.balance_inicial);
 	document.getElementById("receiptCashSales").textContent = receiptMoney(report.venta_efectivo);
+	document.getElementById("receiptCardSales").textContent = receiptMoney(report.venta_tarjeta);
+	document.getElementById("receiptTransferSales").textContent = receiptMoney(report.venta_transferencia);
 	document.getElementById("receiptSales").textContent = receiptMoney(report.ventas);
 	document.getElementById("receiptTips").textContent = receiptMoney(report.propinas);
 	document.getElementById("receiptOtherTips").textContent = receiptMoney(0);
@@ -140,5 +142,22 @@ async function loadReceipt() {
 	}
 }
 
-document.getElementById("printReceipt").addEventListener("click", () => window.print());
+const receiptPrintPageStyle = document.createElement("style");
+document.head.appendChild(receiptPrintPageStyle);
+
+document.getElementById("printReceipt").addEventListener("click", () => {
+	const receipt = document.getElementById("receipt");
+	receipt.classList.add("receipt-print-measure");
+	const contentHeightMm = receipt.getBoundingClientRect().height * 25.4 / 96;
+	receipt.classList.remove("receipt-print-measure");
+
+	const pageHeightMm = Math.ceil(contentHeightMm + 8);
+	receiptPrintPageStyle.textContent = `@media print { @page { size: 80mm ${pageHeightMm}mm; margin: 4mm; } }`;
+	window.print();
+});
+
+window.addEventListener("afterprint", () => {
+	receiptPrintPageStyle.textContent = "";
+});
+
 loadReceipt();

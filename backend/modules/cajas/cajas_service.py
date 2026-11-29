@@ -83,7 +83,9 @@ class CajasService:
                         movimiento_id,
                         COUNT(*) AS cantidad_pagos,
                         SUM(valor) AS total_pagos,
-                        SUM(CASE WHEN LOWER(TRIM(metodo::text)) = 'efectivo' THEN valor ELSE 0 END) AS efectivo
+                        SUM(CASE WHEN LOWER(TRIM(metodo::text)) = 'efectivo' THEN valor ELSE 0 END) AS efectivo,
+                        SUM(CASE WHEN LOWER(TRIM(metodo::text)) = 'tarjeta' THEN valor ELSE 0 END) AS tarjeta,
+                        SUM(CASE WHEN LOWER(TRIM(metodo::text)) = 'transferencia' THEN valor ELSE 0 END) AS transferencia
                     FROM metodos_pagos
                     GROUP BY movimiento_id
                 ),
@@ -96,7 +98,9 @@ class CajasService:
                         GREATEST(COALESCE(m.total, 0) - COALESCE(m.domicilio, 0), 0) AS ingreso,
                         COALESCE(p.cantidad_pagos, 0) AS cantidad_pagos,
                         COALESCE(p.total_pagos, 0) AS total_pagos,
-                        COALESCE(p.efectivo, 0) AS pago_efectivo
+                        COALESCE(p.efectivo, 0) AS pago_efectivo,
+                        COALESCE(p.tarjeta, 0) AS pago_tarjeta,
+                        COALESCE(p.transferencia, 0) AS pago_transferencia
                     FROM movimiento m
                     LEFT JOIN pagos_por_movimiento p ON p.movimiento_id = m.id
                     WHERE m.id_caja = :id_caja
@@ -112,7 +116,17 @@ class CajasService:
                         WHEN cantidad_pagos > 0 THEN pago_efectivo * ingreso / NULLIF(total_pagos, 0)
                         WHEN LOWER(TRIM(metodo::text)) = 'efectivo' THEN ingreso
                         ELSE 0
-                    END), 0) AS venta_efectivo
+                    END), 0) AS venta_efectivo,
+                    COALESCE(SUM(CASE
+                        WHEN cantidad_pagos > 0 THEN pago_tarjeta * ingreso / NULLIF(total_pagos, 0)
+                        WHEN LOWER(TRIM(metodo::text)) = 'tarjeta' THEN ingreso
+                        ELSE 0
+                    END), 0) AS venta_tarjeta,
+                    COALESCE(SUM(CASE
+                        WHEN cantidad_pagos > 0 THEN pago_transferencia * ingreso / NULLIF(total_pagos, 0)
+                        WHEN LOWER(TRIM(metodo::text)) = 'transferencia' THEN ingreso
+                        ELSE 0
+                    END), 0) AS venta_transferencia
                 FROM ventas;
             """),
             {"id_caja": caja_id},
@@ -151,6 +165,8 @@ class CajasService:
         tips = sales["propinas"] if has_sales else caja["total_propinas"] or 0
         domicilios = sales["domicilios"] if has_sales else None
         cash_sales = sales["venta_efectivo"] if has_sales else caja["ingresos_efectivo"] or 0
+        card_sales = sales["venta_tarjeta"] if has_sales else caja["ingresos_tarjeta"] or 0
+        transfer_sales = sales["venta_transferencia"] if has_sales else caja["ingresos_transferencia"] or 0
         expenses = max(recorded_expenses, classified_expenses)
         discounts = discount_result.scalar_one() if has_sales else None
         closing_user = None
@@ -174,6 +190,8 @@ class CajasService:
             },
             "ventas": total_sales,
             "venta_efectivo": cash_sales,
+            "venta_tarjeta": card_sales,
+            "venta_transferencia": transfer_sales,
             "propinas": tips,
             "domicilios": domicilios,
             "gastos": expenses,

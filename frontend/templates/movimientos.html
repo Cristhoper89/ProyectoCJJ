@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="../static/css/base/variables.css">
     <link rel="stylesheet" href="../static/css/base/global.css">
     <link rel="stylesheet" href="../static/css/modules/dashboard.css?v=7">
-    <link rel="stylesheet" href="../static/css/modules/movimientos.css?v=5">
+    <link rel="stylesheet" href="../static/css/modules/movimientos.css?v=6">
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
@@ -96,7 +96,7 @@
     <div class="modal-overlay" id="desactivarModal" hidden>
         <div class="confirm-modal">
             <div class="confirm-icon"><i data-lucide="triangle-alert"></i></div>
-            <h2>Desactivar movimiento</h2>
+            <h2 id="estadoMovimientoTitulo">Desactivar movimiento</h2>
             <p id="desactivarTexto">¿Está seguro de que desea desactivar este movimiento?</p>
             <div class="confirm-actions">
                 <button class="btn-secondary" id="cancelarDesactivar" type="button">Cancelar</button>
@@ -133,6 +133,6 @@
     <script src="../static/js/api-config.js?v=1"></script>
     <script src="../static/js/permissions.js?v=3"></script>
     <script src="../static/js/menu.js?v=16"></script>
-    <script src="../static/js/movimientos.js?v=7"></script>
+    <script src="../static/js/movimientos.js?v=8"></script>
 </body>
 </html>

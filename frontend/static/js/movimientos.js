@@ -21,6 +21,7 @@ let catalogosCargados = false;
 let solicitudHistorial = 0;
 let movimientoExpandido = null;
 let movimientoPendiente = null;
+let estadoObjetivoPendiente = null;
 let guardando = false;
 let mensajeTimer = null;
 
@@ -29,6 +30,7 @@ const mensajeMovimientos = document.getElementById("movMessage");
 const modalDesactivar = document.getElementById("desactivarModal");
 const modalMetodoPago = document.getElementById("metodoPagoModal");
 const textoDesactivar = document.getElementById("desactivarTexto");
+const tituloEstadoMovimiento = document.getElementById("estadoMovimientoTitulo");
 const botonRefrescar = document.getElementById("btnRefrescar");
 const botonConfirmar = document.getElementById("confirmarDesactivar");
 const metodoPagoSelect = document.getElementById("metodoPagoSelect");
@@ -152,6 +154,10 @@ function puedeDesactivar(movimiento) {
 	return movimiento.estado !== false && cajaEstaAbierta(movimiento);
 }
 
+function puedeReactivar(movimiento) {
+	return movimiento.estado === false && cajaEstaAbierta(movimiento);
+}
+
 function puedeCambiarMetodo(movimiento) {
 	return movimiento.estado !== false && cajaEstaAbierta(movimiento);
 }
@@ -257,13 +263,6 @@ function detalleMovimiento(movimiento) {
 			Desactivar movimiento
 		</button>`
 		: "";
-	const botonCambiarMetodo = puedeCambiarMetodo(movimiento)
-		? `<button class="mov-detail-payment" type="button" data-accion="cambiar-metodo" data-id="${movimiento.id}">
-			<i data-lucide="wallet-cards"></i>
-			Cambiar método de pago
-		</button>`
-		: "";
-
 	return `
 		<div class="mov-detail">
 			${lineasHtml}
@@ -273,7 +272,6 @@ function detalleMovimiento(movimiento) {
 				<div class="mov-detail-row"><span>Domicilio</span><strong>${money(movimiento.domicilio)}</strong></div>
 				<div class="mov-detail-row total"><span>Total general</span><strong>${money(movimiento.total)}</strong></div>
 			</div>
-			${botonCambiarMetodo}
 			${botonDesactivar}
 		</div>
 	`;
@@ -284,9 +282,23 @@ function tarjetaMovimiento(movimiento) {
 	const anulado = movimiento.estado === false;
 	const origen = origenMovimiento(movimiento);
 	const cajaAbierta = cajaEstaAbierta(movimiento);
+	const acciones = [
+		puedeCambiarMetodo(movimiento)
+			? `<button class="mov-card-action mov-card-payment" type="button" data-accion="cambiar-metodo" data-id="${movimiento.id}">
+				<i data-lucide="wallet-cards"></i>
+				Cambiar método de pago
+			</button>`
+			: "",
+		puedeReactivar(movimiento)
+			? `<button class="mov-card-action mov-card-reactivate" type="button" data-accion="reactivar" data-id="${movimiento.id}">
+				<i data-lucide="rotate-ccw"></i>
+				Reactivar movimiento
+			</button>`
+			: ""
+	].filter(Boolean).join("");
 
 	return `
-		<article class="mov-card ${expandido ? "is-expanded" : ""}">
+		<article class="mov-card ${expandido ? "is-expanded" : ""} ${anulado ? "is-voided" : ""}">
 			<button class="mov-card-head" type="button" data-accion="expandir" data-id="${movimiento.id}" aria-expanded="${expandido}">
 				<span>
 					<span class="mov-card-id"># ${movimiento.id}</span>
@@ -303,6 +315,7 @@ function tarjetaMovimiento(movimiento) {
 				<span class="mov-badge mesero">Mesero: ${movimiento.id_mesero ? esc(String(movimiento.id_mesero).slice(0, 8)) : "Sin asignar"}</span>
 				${movimiento.id_cliente ? `<span class="mov-badge cliente">Cliente: ${esc(String(movimiento.id_cliente).slice(0, 8))}</span>` : ""}
 			</div>
+			${acciones ? `<div class="mov-card-actions">${acciones}</div>` : ""}
 			${expandido ? detalleMovimiento(movimiento) : ""}
 		</article>
 	`;
@@ -423,7 +436,7 @@ async function cargarDatos() {
 				apiMovimientos("/mesas/")
 			])
 	]);
-	if (solicitudActual !== solicitudHistorial) return;
+	if (solicitudActual !== solicitudHistorial) return false;
 
 	const [movimientosPeticion, gastosPeticion] = historial;
 	movimientos = movimientosPeticion.status === "fulfilled" ? movimientosPeticion.value.items : [];
@@ -467,6 +480,7 @@ async function cargarDatos() {
 	} else {
 		mostrarMensaje("");
 	}
+	return fallidas.length === 0;
 }
 
 function actualizarEstadoMetodoPago() {
@@ -577,29 +591,35 @@ async function guardarCambioMetodo() {
 	}
 }
 
-async function desactivarMovimiento() {
-	if (!movimientoPendiente) return;
+async function actualizarEstadoMovimiento() {
+	if (!movimientoPendiente || estadoObjetivoPendiente === null) return;
 
 	guardando = true;
 	botonConfirmar.disabled = true;
-	botonConfirmar.textContent = "Desactivando...";
+	botonConfirmar.textContent = estadoObjetivoPendiente ? "Reactivando..." : "Desactivando...";
 
 	try {
-		await apiMovimientos(`/movimientos/${movimientoPendiente.id}`, "PUT", {estado: false});
-		movimientos = movimientos.map(movimiento => (
-			movimiento.id === movimientoPendiente.id ? {...movimiento, estado: false} : movimiento
-		));
+		await apiMovimientos(`/movimientos/${movimientoPendiente.id}`, "PUT", {estado: estadoObjetivoPendiente});
 		modalDesactivar.hidden = true;
 		movimientoPendiente = null;
-		render();
-		mostrarMensaje("Movimiento desactivado correctamente.", "success");
+		const reactivado = estadoObjetivoPendiente;
+		estadoObjetivoPendiente = null;
+		const historialActualizado = await cargarDatos();
+		if (!historialActualizado) {
+			mostrarMensaje("El movimiento se actualizó, pero no se pudo refrescar el historial.", "error");
+		} else {
+			mostrarMensaje(
+				reactivado ? "Movimiento reactivado correctamente." : "Movimiento desactivado correctamente.",
+				"success"
+			);
+		}
 	} catch (error) {
 		console.error(error);
-		mostrarMensaje(error.message || "No se pudo desactivar el movimiento.", "error");
+		mostrarMensaje(error.message || "No se pudo actualizar el estado del movimiento.", "error");
 	} finally {
 		guardando = false;
 		botonConfirmar.disabled = false;
-		botonConfirmar.textContent = "Desactivar";
+		botonConfirmar.textContent = estadoObjetivoPendiente ? "Reactivar" : "Desactivar";
 	}
 }
 
@@ -667,7 +687,24 @@ document.getElementById("movList").addEventListener("click", event => {
 		const movimiento = movimientos.find(item => item.id === id);
 		if (!movimiento || !puedeDesactivar(movimiento)) return;
 		movimientoPendiente = movimiento;
+		estadoObjetivoPendiente = false;
+		tituloEstadoMovimiento.textContent = "Desactivar movimiento";
+		botonConfirmar.className = "btn-danger";
+		botonConfirmar.textContent = "Desactivar";
 		textoDesactivar.textContent = `¿Está seguro de que desea desactivar el movimiento #${movimiento.id}?`;
+		modalDesactivar.hidden = false;
+		return;
+	}
+
+	if (accion === "reactivar") {
+		const movimiento = movimientos.find(item => item.id === id);
+		if (!movimiento || !puedeReactivar(movimiento)) return;
+		movimientoPendiente = movimiento;
+		estadoObjetivoPendiente = true;
+		tituloEstadoMovimiento.textContent = "Reactivar movimiento";
+		botonConfirmar.className = "btn-primary";
+		botonConfirmar.textContent = "Reactivar";
+		textoDesactivar.textContent = `¿Está seguro de que desea reactivar el movimiento #${movimiento.id}?`;
 		modalDesactivar.hidden = false;
 		return;
 	}
@@ -720,16 +757,18 @@ botonRefrescar.addEventListener("click", () => {
 document.getElementById("cancelarDesactivar").addEventListener("click", () => {
 	modalDesactivar.hidden = true;
 	movimientoPendiente = null;
+	estadoObjetivoPendiente = null;
 });
 
 botonConfirmar.addEventListener("click", () => {
-	if (!guardando) desactivarMovimiento();
+	if (!guardando) actualizarEstadoMovimiento();
 });
 
 document.addEventListener("keydown", event => {
 	if (event.key === "Escape" && !modalDesactivar.hidden) {
 		modalDesactivar.hidden = true;
 		movimientoPendiente = null;
+		estadoObjetivoPendiente = null;
 	}
 	if (event.key === "Escape" && !modalMetodoPago.hidden) {
 		modalMetodoPago.hidden = true;

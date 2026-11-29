@@ -232,6 +232,25 @@ class MovimientoService:
         if movimiento_update.pagos is not None and movimiento_update.metodo is None:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Debe indicar el método para guardar su desglose.")
 
+        if movimiento_update.estado is True:
+            if existing_movement["estado"] is not False or existing_movement["id_caja"] is None:
+                await self.db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Solo se pueden reactivar movimientos anulados de una caja abierta.",
+                )
+            caja_result = await self.db.execute(
+                text("SELECT estado FROM caja WHERE id = :id FOR UPDATE;"),
+                {"id": existing_movement["id_caja"]},
+            )
+            caja = caja_result.mappings().first()
+            if caja is None or str(caja["estado"]).strip().lower() != "abierta":
+                await self.db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Solo se pueden reactivar movimientos anulados de una caja abierta.",
+                )
+
         if movimiento_update.metodo is not None:
             if existing_movement["estado"] is False or existing_movement["id_caja"] is None:
                 await self.db.rollback()
@@ -304,6 +323,15 @@ class MovimientoService:
                       AND LOWER(TRIM(c.estado::text)) = 'abierta'
                 )
             """)
+        if movimiento_update.estado is True:
+            caja_filters.append("""
+                AND movimiento.estado IS FALSE
+                AND EXISTS (
+                    SELECT 1 FROM caja c
+                    WHERE c.id = movimiento.id_caja
+                      AND LOWER(TRIM(c.estado::text)) = 'abierta'
+                )
+            """)
         if movimiento_update.metodo is not None:
             caja_filters.append("""
                 AND movimiento.estado IS DISTINCT FROM FALSE
@@ -336,6 +364,11 @@ class MovimientoService:
                     raise HTTPException(
                         status_code=status.HTTP_400_BAD_REQUEST,
                         detail="No se puede desactivar un movimiento cuya caja no está abierta.",
+                    )
+                if movimiento_update.estado is True:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Solo se pueden reactivar movimientos anulados de una caja abierta.",
                     )
                 raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="El movimiento a modificar no existe.")
             if movimiento_update.metodo is not None:

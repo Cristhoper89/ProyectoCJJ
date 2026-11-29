@@ -2011,7 +2011,13 @@ body {
 /* RESPONSIVE */
 /* ====================================================== */
 
-@media (max-width: 860px) {
+@media (max-width: 1100px) {
+
+    .pedido-modal {
+
+        max-height: calc(100vh - 24px);
+
+    }
 
     .pedido-cuerpo {
 
@@ -2146,6 +2152,8 @@ body {
 
         width: 100% !important;
         max-width: 74mm !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
 
     }
 

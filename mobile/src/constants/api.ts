@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export const API_URL = 'https://serviciocontigo.io/api';
+export const API_URL = (
+  process.env.EXPO_PUBLIC_API_URL ?? 'https://serviciocontigo.io/api'
+).replace(/\/+$/, '');
 const SESSION_KEY = '@la_cabana_session';
 const SESSION_DURATION = 60 * 60 * 1000;
 export const CONNECTION_ERROR_MESSAGE = 'No fue posible conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.';

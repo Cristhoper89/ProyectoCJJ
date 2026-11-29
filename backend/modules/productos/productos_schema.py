@@ -90,8 +90,7 @@ class ProductoUpdate(BaseModel):
     )
 
     cantidad: Optional[int] = Field(
-        None,
-        gt=0
+        None
     )
 
     stock_minimo: Optional[int] = Field(

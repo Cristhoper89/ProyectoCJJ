@@ -25,7 +25,7 @@ body{min-height:100vh;background:#f0ede8;color:#29231d}
 .receipt-extra{display:grid;gap:8px;padding:13px 0;border-bottom:1px dashed #81796f}
 @media(max-width:520px){.receipt-page{padding:12px}.receipt{padding:22px 18px}.receipt-actions a,.receipt-actions button{padding:9px 10px;font-size:11px}}
 @media print{
-	@page{size:80mm auto;margin:4mm}
+	@page{margin:4mm}
 	body{min-height:0;background:#fff}
 	.receipt-page{width:72mm;max-width:none;margin:0;padding:0}
 	.receipt-actions,.receipt-status{display:none!important}
@@ -38,3 +38,24 @@ body{min-height:100vh;background:#f0ede8;color:#29231d}
 	.receipt-line strong{font-size:10px}
 	.receipt-total strong{font-size:12px}
 }
+
+.receipt.receipt-print-measure{
+	position:fixed;
+	top:0;
+	left:-10000px;
+	width:72mm;
+	max-width:none;
+	margin:0;
+	padding:0;
+	box-shadow:none;
+	font-size:11px;
+}
+.receipt-print-measure .receipt-header h1{font-size:15px}
+.receipt-print-measure .receipt-header h2{font-size:14px}
+.receipt-print-measure .receipt-meta span,
+.receipt-print-measure .receipt-extra span{font-size:9px}
+.receipt-print-measure .receipt-meta strong,
+.receipt-print-measure .receipt-extra strong{font-size:10px}
+.receipt-print-measure .receipt-line span,
+.receipt-print-measure .receipt-line strong{font-size:10px}
+.receipt-print-measure .receipt-total strong{font-size:12px}

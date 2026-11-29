@@ -90,6 +90,8 @@ class CajasComprobanteResponse(BaseModel):
     caja: CajasComprobanteCajaResponse
     ventas: Decimal
     venta_efectivo: Decimal
+    venta_tarjeta: Decimal
+    venta_transferencia: Decimal
     propinas: Decimal
     domicilios: Optional[Decimal]
     gastos: Decimal

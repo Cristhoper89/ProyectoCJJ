@@ -1829,7 +1829,13 @@ function ajustarPaginaImpresion() {
         document.head.appendChild(estilo);
     }
 
-    const alturaMm = Math.max(50, Math.ceil(comprobanteImpresion.scrollHeight * 25.4 / 96 + 2));
+    const recibo = comprobanteImpresion.querySelector(".recibo-termico");
+    if (!recibo) {
+        throw new Error("No se encontró el comprobante para imprimir.");
+    }
+
+    const alturaContenidoMm = recibo.getBoundingClientRect().height * 25.4 / 96;
+    const alturaMm = Math.max(50, Math.ceil(alturaContenidoMm + 8));
     estilo.textContent = `@media print { @page { size: 80mm ${alturaMm}mm; margin: 0; } }`;
 }
 

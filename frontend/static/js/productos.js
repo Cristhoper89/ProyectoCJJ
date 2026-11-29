@@ -969,10 +969,17 @@ function validarFormulario(){
     }
 
 
-    if(!/^\d+$/.test(cantidadValue) || !Number.isSafeInteger(Number(cantidadValue)) || Number(cantidadValue) <= 0){
+    const cantidadNumero = Number(cantidadValue);
+    const cantidadValida = /^-?\d+$/.test(cantidadValue)
+        && Number.isSafeInteger(cantidadNumero)
+        && (productoId.value !== "" || cantidadNumero > 0);
+
+    if(!cantidadValida){
 
         showMessage(
-            "Ingrese una cantidad válida.",
+            productoId.value
+                ? "Ingrese una cantidad válida (número entero)."
+                : "Ingrese una cantidad válida mayor que cero.",
             "error"
         );
 
