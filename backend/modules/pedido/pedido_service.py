@@ -19,6 +19,12 @@ class PedidoService:
                 mc.fecha_creacion,
                 p.nombre AS producto_nombre,
                 p.preparacion,
+                CASE
+                    WHEN :role_name = 'Administrador' THEN TRUE
+                    WHEN :role_name = 'Cocina' AND p.preparacion IS TRUE THEN TRUE
+                    WHEN :role_name = 'Mesero' AND p.preparacion IS FALSE THEN TRUE
+                    ELSE FALSE
+                END AS puede_marcar,
                 COALESCE(
                     NULLIF(m.nombre, ''),
                     'Mesa ' || m.id::text
@@ -44,8 +50,8 @@ class PedidoService:
             WHERE COALESCE(mc.subtotal, 0) > 0
                 AND (
                     :role_name = 'Administrador'
+                    OR :role_name = 'Mesero'
                     OR (:role_name = 'Cocina' AND p.preparacion IS TRUE)
-                    OR (:role_name = 'Mesero' AND p.preparacion IS FALSE)
                 )
             ORDER BY mc.fecha_creacion ASC, mc.id ASC, mci.id ASC;
         """), {"role_name": role_name})
@@ -66,6 +72,7 @@ class PedidoService:
                 "cantidad": row["cantidad"],
                 "preparado": row["preparado"],
                 "preparacion": row["preparacion"],
+                "puede_marcar": row["puede_marcar"],
                 "notas": row["notas"],
                 "modificadores": [],
             })

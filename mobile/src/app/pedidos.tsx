@@ -25,6 +25,7 @@ type PedidoItem = {
   cantidad: number;
   preparado: boolean;
   preparacion: boolean;
+  puede_marcar: boolean;
   notas?: string | null;
   modificadores: Modificador[];
 };
@@ -149,7 +150,7 @@ export default function PedidosScreen() {
   };
 
   const setPrepared = async (order: Pedido, items: PedidoItem[]) => {
-    const toUpdate = items.filter((item) => !item.preparado && !processingItems[item.id]);
+    const toUpdate = items.filter((item) => item.puede_marcar && !item.preparado && !processingItems[item.id]);
     if (toUpdate.length === 0 || processingOrders[order.id_movimiento]) return;
 
     setProcessingItems((current) => ({
@@ -192,6 +193,8 @@ export default function PedidosScreen() {
 
   const renderOrder = ({ item: order }: { item: Pedido }) => {
     const pendingItems = order.items.filter((entry) => !entry.preparado);
+    const actionableItems = order.items.filter((entry) => entry.puede_marcar);
+    const actionablePendingItems = actionableItems.filter((entry) => !entry.preparado);
     const overdue = pendingItems.some((entry) => elapsedSeconds(order.fecha_creacion, now) > 600);
 
     return (
@@ -218,6 +221,9 @@ export default function PedidosScreen() {
                   {entry.preparado && (
                     <Text style={styles.itemStatusText}>{entry.preparacion ? 'Listo' : 'Entregado'}</Text>
                   )}
+                  {!entry.puede_marcar && !entry.preparado && (
+                    <Text style={styles.itemWaitingText}>En cocina</Text>
+                  )}
                   {entry.modificadores.map((modifier) => (
                     <Text key={modifier.id} style={modifier.accion === 'agregar' ? styles.addModifier : styles.removeModifier}>
                       {modifier.accion === 'agregar' ? '+ ' : '− '}{modifier.nombre}
@@ -230,35 +236,37 @@ export default function PedidosScreen() {
                     </View>
                   )}
                 </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={entry.preparado
-                    ? `${entry.producto_nombre}, ${entry.preparacion ? 'listo' : 'entregado'}`
-                    : `Marcar ${entry.producto_nombre} como ${entry.preparacion ? 'listo' : 'entregado'}`}
-                  disabled={entry.preparado || isProcessing || Boolean(processingOrders[order.id_movimiento])}
-                  onPress={() => void setPrepared(order, [entry])}
-                  style={({ pressed }) => [styles.checkButton, entry.preparado && styles.checkedButton, pressed && !entry.preparado && styles.pressed, (isProcessing || processingOrders[order.id_movimiento]) && styles.disabledButton]}
-                >
-                  {isProcessing ? <ActivityIndicator color="#FFFFFF" /> : entry.preparado ? <CircleCheck size={27} color="#FFFFFF" /> : <Check size={27} color="#FFFFFF" />}
-                </Pressable>
+                {entry.puede_marcar && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={entry.preparado
+                      ? `${entry.producto_nombre}, ${entry.preparacion ? 'listo' : 'entregado'}`
+                      : `Marcar ${entry.producto_nombre} como ${entry.preparacion ? 'listo' : 'entregado'}`}
+                    disabled={entry.preparado || isProcessing || Boolean(processingOrders[order.id_movimiento])}
+                    onPress={() => void setPrepared(order, [entry])}
+                    style={({ pressed }) => [styles.checkButton, entry.preparado && styles.checkedButton, pressed && !entry.preparado && styles.pressed, (isProcessing || processingOrders[order.id_movimiento]) && styles.disabledButton]}
+                  >
+                    {isProcessing ? <ActivityIndicator color="#FFFFFF" /> : entry.preparado ? <CircleCheck size={27} color="#FFFFFF" /> : <Check size={27} color="#FFFFFF" />}
+                  </Pressable>
+                )}
               </View>
             );
           })}
         </View>
 
-        {pendingItems.length > 0 && (
+        {actionablePendingItems.length > 0 && (
           <Pressable
             accessibilityRole="button"
-            disabled={Boolean(processingOrders[order.id_movimiento]) || pendingItems.some((entry) => processingItems[entry.id])}
-            onPress={() => void setPrepared(order, pendingItems)}
+            disabled={Boolean(processingOrders[order.id_movimiento]) || actionablePendingItems.some((entry) => processingItems[entry.id])}
+            onPress={() => void setPrepared(order, actionablePendingItems)}
             style={({ pressed }) => [styles.completeButton, pressed && styles.completeButtonPressed, processingOrders[order.id_movimiento] && styles.disabledButton]}
           >
             {processingOrders[order.id_movimiento]
               ? <ActivityIndicator color="#FFFFFF" />
               : <><Check size={21} color="#FFFFFF" /><Text style={styles.completeButtonText}>
-                {order.items.every((entry) => entry.preparacion)
+                {actionableItems.every((entry) => entry.preparacion)
                   ? 'Marcar pedido listo'
-                  : order.items.every((entry) => !entry.preparacion)
+                  : actionableItems.every((entry) => !entry.preparacion)
                     ? 'Marcar pedido entregado'
                     : 'Completar pedido'}
               </Text></>}
@@ -365,6 +373,7 @@ const styles = StyleSheet.create({
   productName: { color: '#F5EBDD', fontSize: 17, fontWeight: '700' },
   preparedText: { color: '#69C184', textDecorationLine: 'line-through' },
   itemStatusText: { color: '#69C184', fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
+  itemWaitingText: { color: '#F0B35A', fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
   addModifier: { color: '#69C184', fontSize: 15, fontWeight: '600' },
   removeModifier: { color: '#F08B7D', fontSize: 15, fontWeight: '600' },
   noteBox: { marginTop: 5, padding: 10, flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: '#514221', borderColor: '#8A7135', borderWidth: 1, borderRadius: 5 },
