@@ -112,7 +112,7 @@ async function loadMenu(){
 		if (cachedHtml) {
 			menuContainer.innerHTML = cachedHtml;
 		} else {
-			const response = await fetch("/static/components/menu.html");
+			const response = await fetch(window.CabanaRoutes.withBasePath("/static/components/menu.html"));
 			if(!response.ok) throw new Error("No se pudo cargar el menú");
 			const html = await response.text();
 			sessionStorage.setItem(MENU_HTML_CACHE_KEY, html);
