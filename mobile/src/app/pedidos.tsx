@@ -24,6 +24,7 @@ type PedidoItem = {
   producto_nombre: string;
   cantidad: number;
   preparado: boolean;
+  preparacion: boolean;
   notas?: string | null;
   modificadores: Modificador[];
 };
@@ -214,6 +215,9 @@ export default function PedidosScreen() {
                 <Text style={[styles.quantity, entry.preparado && styles.preparedText]}>{entry.cantidad}×</Text>
                 <View style={styles.itemDetails}>
                   <Text style={[styles.productName, entry.preparado && styles.preparedText]}>{entry.producto_nombre}</Text>
+                  {entry.preparado && (
+                    <Text style={styles.itemStatusText}>{entry.preparacion ? 'Listo' : 'Entregado'}</Text>
+                  )}
                   {entry.modificadores.map((modifier) => (
                     <Text key={modifier.id} style={modifier.accion === 'agregar' ? styles.addModifier : styles.removeModifier}>
                       {modifier.accion === 'agregar' ? '+ ' : '− '}{modifier.nombre}
@@ -228,7 +232,9 @@ export default function PedidosScreen() {
                 </View>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={entry.preparado ? `${entry.producto_nombre}, listo` : `Marcar ${entry.producto_nombre} como listo`}
+                  accessibilityLabel={entry.preparado
+                    ? `${entry.producto_nombre}, ${entry.preparacion ? 'listo' : 'entregado'}`
+                    : `Marcar ${entry.producto_nombre} como ${entry.preparacion ? 'listo' : 'entregado'}`}
                   disabled={entry.preparado || isProcessing || Boolean(processingOrders[order.id_movimiento])}
                   onPress={() => void setPrepared(order, [entry])}
                   style={({ pressed }) => [styles.checkButton, entry.preparado && styles.checkedButton, pressed && !entry.preparado && styles.pressed, (isProcessing || processingOrders[order.id_movimiento]) && styles.disabledButton]}
@@ -249,7 +255,13 @@ export default function PedidosScreen() {
           >
             {processingOrders[order.id_movimiento]
               ? <ActivityIndicator color="#FFFFFF" />
-              : <><Check size={21} color="#FFFFFF" /><Text style={styles.completeButtonText}>Marcar pedido listo</Text></>}
+              : <><Check size={21} color="#FFFFFF" /><Text style={styles.completeButtonText}>
+                {order.items.every((entry) => entry.preparacion)
+                  ? 'Marcar pedido listo'
+                  : order.items.every((entry) => !entry.preparacion)
+                    ? 'Marcar pedido entregado'
+                    : 'Completar pedido'}
+              </Text></>}
           </Pressable>
         )}
       </View>
@@ -262,7 +274,7 @@ export default function PedidosScreen() {
       <View style={styles.titleBar}>
         <View>
           <Text style={styles.title}>Pedidos</Text>
-          <Text style={styles.subtitle}>COCINA · {pendingCount} PENDIENTES</Text>
+          <Text style={styles.subtitle}>PEDIDOS · {pendingCount} PENDIENTES</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Actualizar pedidos" onPress={() => void refreshOrders()} style={styles.refreshButton}>
           <RefreshCw size={22} color="#3A322B" />
@@ -352,6 +364,7 @@ const styles = StyleSheet.create({
   itemDetails: { flex: 1, gap: 4 },
   productName: { color: '#F5EBDD', fontSize: 17, fontWeight: '700' },
   preparedText: { color: '#69C184', textDecorationLine: 'line-through' },
+  itemStatusText: { color: '#69C184', fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
   addModifier: { color: '#69C184', fontSize: 15, fontWeight: '600' },
   removeModifier: { color: '#F08B7D', fontSize: 15, fontWeight: '600' },
   noteBox: { marginTop: 5, padding: 10, flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: '#514221', borderColor: '#8A7135', borderWidth: 1, borderRadius: 5 },

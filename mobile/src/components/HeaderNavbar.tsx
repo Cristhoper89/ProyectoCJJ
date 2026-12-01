@@ -40,7 +40,7 @@ const menuItems: MenuItem[] = [
   { label: 'Empleados', icon: Users, roles: ['Administrador'], route: '/empleados' },
   { label: 'Clientes', icon: ContactRound, roles: ['Administrador'], route: '/clientes' },
   { label: 'Estadística', icon: ChartNoAxesCombined, roles: ['Administrador'], route: '/estadistica' },
-  { label: 'Pedidos', icon: ClipboardList, roles: ['Administrador', 'Cocina'], route: '/pedidos' },
+  { label: 'Pedidos', icon: ClipboardList, roles: ['Administrador', 'Cocina', 'Mesero'], route: '/pedidos' },
   { label: 'Carta', icon: BookOpen, roles: ['Administrador', 'Cajero', 'Mesero', 'Cliente'], route: '/carta' },
   { label: 'Configuración', icon: Settings, roles: ['Administrador'], route: '/configuracion' },
 ];

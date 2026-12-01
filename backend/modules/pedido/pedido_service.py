@@ -7,17 +7,18 @@ class PedidoService:
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
 
-    async def get_orders(self) -> list[dict]:
+    async def get_orders(self, role_name: str) -> list[dict]:
         result = await self.db.execute(text("""
             SELECT
                 mc.id,
                 mc.id_producto,
                 mc.id_mov AS id_movimiento,
                 mc.cantidad,
-                mc.preparado,
+                COALESCE(mc.preparado, FALSE) AS preparado,
                 mc.notas,
                 mc.fecha_creacion,
                 p.nombre AS producto_nombre,
+                p.preparacion,
                 COALESCE(
                     NULLIF(m.nombre, ''),
                     'Mesa ' || m.id::text
@@ -40,9 +41,14 @@ class PedidoService:
             LEFT JOIN mesa_consumo_ingredientes mci
                 ON mci.id_mesa_consumo = mc.id AND mci.accion::text IN ('agregar', 'quitar')
             LEFT JOIN ingredientes i ON i.id = mci.id_ingrediente
-            WHERE mc.preparado IS NOT NULL AND COALESCE(mc.subtotal, 0) > 0
+            WHERE COALESCE(mc.subtotal, 0) > 0
+                AND (
+                    :role_name = 'Administrador'
+                    OR (:role_name = 'Cocina' AND p.preparacion IS TRUE)
+                    OR (:role_name = 'Mesero' AND p.preparacion IS FALSE)
+                )
             ORDER BY mc.fecha_creacion ASC, mc.id ASC, mci.id ASC;
-        """))
+        """), {"role_name": role_name})
 
         orders: dict[int, dict] = {}
         for row in result.mappings().all():
@@ -59,6 +65,7 @@ class PedidoService:
                 "producto_nombre": row["producto_nombre"],
                 "cantidad": row["cantidad"],
                 "preparado": row["preparado"],
+                "preparacion": row["preparacion"],
                 "notas": row["notas"],
                 "modificadores": [],
             })
@@ -75,32 +82,44 @@ class PedidoService:
             for order in orders.values()
         ]
 
-    async def set_prepared(self, consumo_id: int, preparado: bool) -> dict:
+    async def set_prepared(self, consumo_id: int, preparado: bool, role_name: str) -> dict:
         result = await self.db.execute(text("""
-                        UPDATE mesa_consumo mc
+            UPDATE mesa_consumo mc
             SET preparado = :preparado
-                        WHERE mc.id = :id
-                            AND mc.preparado IS NOT NULL
-                            AND COALESCE(mc.subtotal, 0) > 0
-                            AND EXISTS (
-                                    SELECT 1
-                                    FROM mesa m
-                                    WHERE m.estado IS TRUE
-                                        AND (
-                                                m.id_mov = mc.id_mov
-                                                OR EXISTS (
-                                                        SELECT 1
-                                                        FROM barra b
-                                                        WHERE b.id_mesa = m.id AND b.id_movimiento = mc.id_mov
-                                                )
-                                        )
+            WHERE mc.id = :id
+                AND COALESCE(mc.subtotal, 0) > 0
+                AND EXISTS (
+                    SELECT 1
+                    FROM productos p
+                    WHERE p.id = mc.id_producto
+                        AND (
+                            :role_name = 'Administrador'
+                            OR (:role_name = 'Cocina' AND p.preparacion IS TRUE)
+                            OR (:role_name = 'Mesero' AND p.preparacion IS FALSE)
+                        )
+                )
+                AND EXISTS (
+                    SELECT 1
+                    FROM mesa m
+                    WHERE m.estado IS TRUE
+                        AND (
+                            m.id_mov = mc.id_mov
+                            OR EXISTS (
+                                SELECT 1
+                                FROM barra b
+                                WHERE b.id_mesa = m.id AND b.id_movimiento = mc.id_mov
                             )
-                        RETURNING mc.id, mc.preparado;
-        """), {"id": consumo_id, "preparado": preparado})
+                        )
+                )
+            RETURNING mc.id, mc.preparado;
+        """), {"id": consumo_id, "preparado": preparado, "role_name": role_name})
         row = result.mappings().first()
         if row is None:
             await self.db.rollback()
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="El consumo de cocina no existe.")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="El producto del pedido no existe o no puede actualizarse.",
+            )
 
         await self.db.commit()
         return dict(row)

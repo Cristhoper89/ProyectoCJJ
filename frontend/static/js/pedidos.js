@@ -137,19 +137,25 @@ function htmlItem(item, orden) {
 	const notas = item.notas && item.notas.trim()
 		? `<span class="ped-item-notes"><i data-lucide="message-circle"></i>${esc(item.notas.trim())}</span>`
 		: "";
+	const estado = item.preparado
+		? `<span class="ped-item-status">${item.preparacion ? "Listo" : "Entregado"}</span>`
+		: "";
 	const procesando = Boolean(procesandoItems[item.id]) || Boolean(procesandoOrdenes[orden.id_movimiento]);
 	return `
 		<div class="ped-item ${item.preparado ? "is-ready" : ""}">
 			<span class="ped-item-qty">${item.cantidad}×</span>
 			<span class="ped-item-body">
 				<span class="ped-item-name">${esc(item.producto_nombre)}</span>
+				${estado}
 				${modificadores}
 				${notas}
 			</span>
 			<button class="ped-check ${item.preparado ? "is-ready" : ""}" type="button"
 				data-accion="item" data-mov="${orden.id_movimiento}" data-item-id="${item.id}"
 				${item.preparado || procesando ? "disabled" : ""}
-				aria-label="${item.preparado ? `${esc(item.producto_nombre)}, listo` : `Marcar ${esc(item.producto_nombre)} como listo`}">
+				aria-label="${item.preparado
+					? `${esc(item.producto_nombre)}, ${item.preparacion ? "listo" : "entregado"}`
+					: `Marcar ${esc(item.producto_nombre)} como ${item.preparacion ? "listo" : "entregado"}`}">
 				<i data-lucide="${item.preparado ? "circle-check" : "check"}"></i>
 			</button>
 		</div>`;
@@ -160,10 +166,15 @@ function htmlOrden(orden) {
 	const itemsPendientes = orden.items.filter(item => !item.preparado);
 	const ordenProcesando = Boolean(procesandoOrdenes[orden.id_movimiento]);
 	const filas = orden.items.map(item => htmlItem(item, orden)).join("");
+	const textoCompletar = orden.items.every(item => item.preparacion)
+		? "Marcar pedido listo"
+		: orden.items.every(item => !item.preparacion)
+			? "Marcar pedido entregado"
+			: "Completar pedido";
 	const botonCompletar = itemsPendientes.length > 0
 		? `<button class="ped-complete" type="button" data-accion="completar" data-mov="${orden.id_movimiento}"
 			${ordenProcesando ? "disabled" : ""}>
-			<i data-lucide="check"></i> Marcar pedido listo
+			<i data-lucide="check"></i> ${textoCompletar}
 		</button>`
 		: "";
 	return `

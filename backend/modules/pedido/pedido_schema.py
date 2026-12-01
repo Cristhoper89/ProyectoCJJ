@@ -17,6 +17,7 @@ class PedidoItemResponse(BaseModel):
     producto_nombre: str
     cantidad: int
     preparado: bool
+    preparacion: bool
     notas: str | None = None
     modificadores: list[PedidoIngredienteResponse]
 

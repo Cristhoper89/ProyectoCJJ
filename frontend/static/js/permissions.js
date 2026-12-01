@@ -56,6 +56,7 @@
 		Mesero: [
 			["Perfil", "user-round", "/perfil"],
 			["Mesas", "layout-grid", "/mesas"],
+			["Pedidos", "clipboard-list", "/pedidos"],
 			["Productos", "package", null, [
 				["Productos", "package", "/productos"]
 			]],
