@@ -23,6 +23,7 @@ type PedidoItem = {
   id_producto: number;
   producto_nombre: string;
   cantidad: number;
+  cantidad_completada: number;
   preparado: boolean;
   preparacion: boolean;
   puede_marcar: boolean;
@@ -31,6 +32,10 @@ type PedidoItem = {
 };
 type Pedido = { id_movimiento: number; ubicacion: string; fecha_creacion: string; items: PedidoItem[] };
 type Tab = 'pending' | 'ready';
+
+const completedQuantity = (item: PedidoItem) =>
+  Math.min(item.cantidad, item.cantidad_completada ?? (item.preparado ? item.cantidad : 0));
+const itemComplete = (item: PedidoItem) => item.preparado || completedQuantity(item) >= item.cantidad;
 
 const elapsedSeconds = (createdAt: string, now: number) =>
   Math.max(0, Math.floor((now - new Date(createdAt).getTime()) / 1000));
@@ -132,11 +137,11 @@ export default function PedidosScreen() {
   }, [loadOrders]);
 
   const pendingOrders = useMemo(
-    () => orders.filter((order) => order.items.some((item) => !item.preparado)),
+    () => orders.filter((order) => order.items.some((item) => !itemComplete(item))),
     [orders],
   );
   const readyOrders = useMemo(
-    () => orders.filter((order) => order.items.every((item) => item.preparado)),
+    () => orders.filter((order) => order.items.every(itemComplete)),
     [orders],
   );
   const visibleOrders = tab === 'pending' ? pendingOrders : readyOrders;
@@ -149,8 +154,8 @@ export default function PedidosScreen() {
     setRefreshing(false);
   };
 
-  const setPrepared = async (order: Pedido, items: PedidoItem[]) => {
-    const toUpdate = items.filter((item) => item.puede_marcar && !item.preparado && !processingItems[item.id]);
+  const setPrepared = async (order: Pedido, items: PedidoItem[], completeAll = false) => {
+    const toUpdate = items.filter((item) => item.puede_marcar && !itemComplete(item) && !processingItems[item.id]);
     if (toUpdate.length === 0 || processingOrders[order.id_movimiento]) return;
 
     setProcessingItems((current) => ({
@@ -159,13 +164,27 @@ export default function PedidosScreen() {
     }));
     setProcessingOrders((current) => ({ ...current, [order.id_movimiento]: true }));
     setOrders((current) => current.map((entry) => entry.id_movimiento === order.id_movimiento
-      ? { ...entry, items: entry.items.map((item) => toUpdate.some((target) => target.id === item.id) ? { ...item, preparado: true } : item) }
+      ? {
+        ...entry,
+        items: entry.items.map((item) => {
+          if (!toUpdate.some((target) => target.id === item.id)) return item;
+          const currentCompleted = completedQuantity(item);
+          const nextCompleted = Math.min(item.cantidad, currentCompleted + (completeAll ? item.cantidad - currentCompleted : 1));
+          return { ...item, cantidad_completada: nextCompleted, preparado: nextCompleted >= item.cantidad };
+        }),
+      }
       : entry));
 
     try {
       const updates = await Promise.allSettled(toUpdate.map((item) => apiRequest(
         `/pedido/items/${item.id}/preparado`,
-        { method: 'PATCH', body: JSON.stringify({ preparado: true }) },
+        {
+          method: 'PATCH',
+          body: JSON.stringify({
+            preparado: true,
+            cantidad: completeAll ? item.cantidad - completedQuantity(item) : 1,
+          }),
+        },
       )));
       const failed = updates.some((result) => result.status === 'rejected');
       if (failed) {
@@ -192,9 +211,9 @@ export default function PedidosScreen() {
   };
 
   const renderOrder = ({ item: order }: { item: Pedido }) => {
-    const pendingItems = order.items.filter((entry) => !entry.preparado);
+    const pendingItems = order.items.filter((entry) => !itemComplete(entry));
     const actionableItems = order.items.filter((entry) => entry.puede_marcar);
-    const actionablePendingItems = actionableItems.filter((entry) => !entry.preparado);
+    const actionablePendingItems = actionableItems.filter((entry) => !itemComplete(entry));
     const overdue = pendingItems.some((entry) => elapsedSeconds(order.fecha_creacion, now) > 600);
 
     return (
@@ -213,15 +232,23 @@ export default function PedidosScreen() {
         <View style={styles.items}>
           {order.items.map((entry) => {
             const isProcessing = Boolean(processingItems[entry.id]);
+            const completed = completedQuantity(entry);
+            const complete = itemComplete(entry);
+            const partial = completed > 0 && !complete;
             return (
-              <View key={entry.id} style={[styles.itemRow, entry.preparado && styles.preparedItem]}>
-                <Text style={[styles.quantity, entry.preparado && styles.preparedText]}>{entry.cantidad}×</Text>
+              <View key={entry.id} style={[styles.itemRow, complete && styles.preparedItem]}>
+                <Text style={[styles.quantity, complete && styles.preparedText]}>{entry.cantidad}×</Text>
                 <View style={styles.itemDetails}>
-                  <Text style={[styles.productName, entry.preparado && styles.preparedText]}>{entry.producto_nombre}</Text>
-                  {entry.preparado && (
+                  <Text style={[styles.productName, complete && styles.preparedText]}>{entry.producto_nombre}</Text>
+                  {complete && (
                     <Text style={styles.itemStatusText}>{entry.preparacion ? 'Listo' : 'Entregado'}</Text>
                   )}
-                  {!entry.puede_marcar && !entry.preparado && (
+                  {partial && (
+                    <Text style={styles.itemPartialStatusText}>
+                      {completed}/{entry.cantidad} {entry.preparacion ? 'listas' : 'entregadas'}
+                    </Text>
+                  )}
+                  {!entry.puede_marcar && completed === 0 && !complete && (
                     <Text style={styles.itemWaitingText}>En cocina</Text>
                   )}
                   {entry.modificadores.map((modifier) => (
@@ -239,14 +266,14 @@ export default function PedidosScreen() {
                 {entry.puede_marcar && (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={entry.preparado
+                    accessibilityLabel={complete
                       ? `${entry.producto_nombre}, ${entry.preparacion ? 'listo' : 'entregado'}`
-                      : `Marcar ${entry.producto_nombre} como ${entry.preparacion ? 'listo' : 'entregado'}`}
-                    disabled={entry.preparado || isProcessing || Boolean(processingOrders[order.id_movimiento])}
+                      : `Marcar una unidad de ${entry.producto_nombre} como ${entry.preparacion ? 'lista' : 'entregada'}`}
+                    disabled={complete || isProcessing || Boolean(processingOrders[order.id_movimiento])}
                     onPress={() => void setPrepared(order, [entry])}
-                    style={({ pressed }) => [styles.checkButton, entry.preparado && styles.checkedButton, pressed && !entry.preparado && styles.pressed, (isProcessing || processingOrders[order.id_movimiento]) && styles.disabledButton]}
+                    style={({ pressed }) => [styles.checkButton, complete && styles.checkedButton, pressed && !complete && styles.pressed, (isProcessing || processingOrders[order.id_movimiento]) && styles.disabledButton]}
                   >
-                    {isProcessing ? <ActivityIndicator color="#FFFFFF" /> : entry.preparado ? <CircleCheck size={27} color="#FFFFFF" /> : <Check size={27} color="#FFFFFF" />}
+                    {isProcessing ? <ActivityIndicator color="#FFFFFF" /> : complete ? <CircleCheck size={27} color="#FFFFFF" /> : <Check size={27} color="#FFFFFF" />}
                   </Pressable>
                 )}
               </View>
@@ -258,7 +285,7 @@ export default function PedidosScreen() {
           <Pressable
             accessibilityRole="button"
             disabled={Boolean(processingOrders[order.id_movimiento]) || actionablePendingItems.some((entry) => processingItems[entry.id])}
-            onPress={() => void setPrepared(order, actionablePendingItems)}
+            onPress={() => void setPrepared(order, actionablePendingItems, true)}
             style={({ pressed }) => [styles.completeButton, pressed && styles.completeButtonPressed, processingOrders[order.id_movimiento] && styles.disabledButton]}
           >
             {processingOrders[order.id_movimiento]
@@ -373,6 +400,7 @@ const styles = StyleSheet.create({
   productName: { color: '#F5EBDD', fontSize: 17, fontWeight: '700' },
   preparedText: { color: '#69C184', textDecorationLine: 'line-through' },
   itemStatusText: { color: '#69C184', fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
+  itemPartialStatusText: { color: '#F0B35A', fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
   itemWaitingText: { color: '#F0B35A', fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
   addModifier: { color: '#69C184', fontSize: 15, fontWeight: '600' },
   removeModifier: { color: '#F08B7D', fontSize: 15, fontWeight: '600' },

@@ -88,11 +88,20 @@ function formatearTranscurrido(fecha, now) {
 }
 
 function ordenPendiente(orden) {
-	return orden.items.some(item => !item.preparado);
+	return orden.items.some(item => !itemCompleto(item));
 }
 
 function ordenLista(orden) {
-	return orden.items.every(item => item.preparado);
+	return orden.items.every(itemCompleto);
+}
+
+function cantidadCompletada(item) {
+	const cantidad = Number(item.cantidad) || 0;
+	return Math.min(cantidad, Number(item.cantidad_completada ?? (item.preparado ? cantidad : 0)) || 0);
+}
+
+function itemCompleto(item) {
+	return item.preparado || cantidadCompletada(item) >= (Number(item.cantidad) || 0);
 }
 
 function pedidosPendientes() {
@@ -130,6 +139,9 @@ function pintarTabs() {
 }
 
 function htmlItem(item, orden) {
+	const completadas = cantidadCompletada(item);
+	const completo = itemCompleto(item);
+	const parcial = completadas > 0 && !completo;
 	const modificadores = (item.modificadores || []).map(mod => `
 		<span class="ped-item-mod ${mod.accion === "agregar" ? "add" : "remove"}">
 			${mod.accion === "agregar" ? "+ " : "− "}${esc(mod.nombre)}
@@ -137,24 +149,26 @@ function htmlItem(item, orden) {
 	const notas = item.notas && item.notas.trim()
 		? `<span class="ped-item-notes"><i data-lucide="message-circle"></i>${esc(item.notas.trim())}</span>`
 		: "";
-	const estado = item.preparado
+	const estado = completo
 		? `<span class="ped-item-status">${item.preparacion ? "Listo" : "Entregado"}</span>`
+		: parcial
+			? `<span class="ped-item-status is-partial">${completadas}/${item.cantidad} ${item.preparacion ? "listas" : "entregadas"}</span>`
 		: !item.puede_marcar
 			? `<span class="ped-item-status is-waiting">En cocina</span>`
 		: "";
 	const procesando = Boolean(procesandoItems[item.id]) || Boolean(procesandoOrdenes[orden.id_movimiento]);
 	const control = item.puede_marcar
-		? `<button class="ped-check ${item.preparado ? "is-ready" : ""}" type="button"
+		? `<button class="ped-check ${completo ? "is-ready" : ""}" type="button"
 				data-accion="item" data-mov="${orden.id_movimiento}" data-item-id="${item.id}"
-				${item.preparado || procesando ? "disabled" : ""}
-				aria-label="${item.preparado
+				${completo || procesando ? "disabled" : ""}
+				aria-label="${completo
 					? `${esc(item.producto_nombre)}, ${item.preparacion ? "listo" : "entregado"}`
-					: `Marcar ${esc(item.producto_nombre)} como ${item.preparacion ? "listo" : "entregado"}`}">
-				<i data-lucide="${item.preparado ? "circle-check" : "check"}"></i>
+					: `Marcar una unidad de ${esc(item.producto_nombre)} como ${item.preparacion ? "lista" : "entregada"}`}">
+				<i data-lucide="${completo ? "circle-check" : "check"}"></i>
 			</button>`
 		: `<span class="ped-item-readonly" aria-label="Pendiente en cocina"><i data-lucide="chef-hat"></i></span>`;
 	return `
-		<div class="ped-item ${item.preparado ? "is-ready" : ""}">
+		<div class="ped-item ${completo ? "is-ready" : ""}">
 			<span class="ped-item-qty">${item.cantidad}×</span>
 			<span class="ped-item-body">
 				<span class="ped-item-name">${esc(item.producto_nombre)}</span>
@@ -169,7 +183,7 @@ function htmlItem(item, orden) {
 function htmlOrden(orden) {
 	const enRiesgo = pedidoEnRiesgo(orden);
 	const itemsAccionables = orden.items.filter(item => item.puede_marcar);
-	const itemsPendientes = itemsAccionables.filter(item => !item.preparado);
+	const itemsPendientes = itemsAccionables.filter(item => !itemCompleto(item));
 	const ordenProcesando = Boolean(procesandoOrdenes[orden.id_movimiento]);
 	const filas = orden.items.map(item => htmlItem(item, orden)).join("");
 	const textoCompletar = itemsAccionables.every(item => item.preparacion)
@@ -256,8 +270,8 @@ function iniciarTemporizador() {
 // ACCIONES
 // ======================================================
 
-async function marcarPreparado(orden, items) {
-	const aActualizar = items.filter(item => item.puede_marcar && !item.preparado && !procesandoItems[item.id]);
+async function marcarPreparado(orden, items, completarTodo = false) {
+	const aActualizar = items.filter(item => item.puede_marcar && !itemCompleto(item) && !procesandoItems[item.id]);
 	if (aActualizar.length === 0 || procesandoOrdenes[orden.id_movimiento]) return;
 
 	aActualizar.forEach(item => {
@@ -265,8 +279,13 @@ async function marcarPreparado(orden, items) {
 	});
 	procesandoOrdenes[orden.id_movimiento] = true;
 	pedidos = pedidos.map(entrada => entrada.id_movimiento === orden.id_movimiento
-		? {...entrada, items: entrada.items.map(item =>
-			aActualizar.some(objetivo => objetivo.id === item.id) ? {...item, preparado: true} : item)}
+		? {...entrada, items: entrada.items.map(item => {
+			if (!aActualizar.some(objetivo => objetivo.id === item.id)) return item;
+			const cantidad = Number(item.cantidad) || 0;
+			const completadas = cantidadCompletada(item);
+			const nuevasCompletadas = Math.min(cantidad, completadas + (completarTodo ? cantidad - completadas : 1));
+			return {...item, cantidad_completada: nuevasCompletadas, preparado: nuevasCompletadas >= cantidad};
+		})}
 		: entrada);
 	render();
 
@@ -274,7 +293,12 @@ async function marcarPreparado(orden, items) {
 		const resultados = await Promise.allSettled(aActualizar.map(item => apiPedidos(
 			`/pedido/items/${item.id}/preparado`,
 			"PATCH",
-			{preparado: true}
+			{
+				preparado: true,
+				cantidad: completarTodo
+					? (Number(item.cantidad) || 0) - cantidadCompletada(item)
+					: 1
+			}
 		)));
 		if (resultados.some(resultado => resultado.status === "rejected")) {
 			await cargarPedidos();
@@ -400,7 +424,7 @@ listaPedidos.addEventListener("click", (event) => {
 	if (!orden) return;
 
 	if (boton.dataset.accion === "completar") {
-		void marcarPreparado(orden, orden.items.filter(item => item.puede_marcar && !item.preparado));
+		void marcarPreparado(orden, orden.items.filter(item => item.puede_marcar && !itemCompleto(item)), true);
 	} else if (boton.dataset.accion === "item") {
 		const item = orden.items.find(entrada => entrada.id === Number(boton.dataset.itemId));
 		if (item) void marcarPreparado(orden, [item]);

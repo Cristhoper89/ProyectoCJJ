@@ -36,6 +36,7 @@ async def update_prepared(
         consumo_id,
         data.preparado,
         current_user["role_name"],
+        data.cantidad,
     )
     await notify_mesa_change(db)
     return result

@@ -22,6 +22,7 @@ class MesaCreate(MesaCBase):
 
 class MesaResponse(MesaCBase):
     id: int
+    cantidad_completada: int = 0
 
     model_config = ConfigDict(from_attributes=True)
 

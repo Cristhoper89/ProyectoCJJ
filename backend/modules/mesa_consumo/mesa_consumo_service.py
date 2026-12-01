@@ -6,7 +6,7 @@ from modules.mesa_consumo.mesa_consumo_schema import MesaCreate, MesaUpdate
 
 MESA_CONSUMO_COLUMNS = """
     id, id_producto, id_mov, cantidad, precio_unitario,
-    subtotal, preparado, notas, descuento
+    subtotal, preparado, cantidad_completada, notas, descuento
 """
 
 
@@ -105,7 +105,7 @@ class MesaCService:
         current_row = await self.db.execute(
             text("""
                 SELECT mc.id, mc.id_producto, mc.id_mov, mc.precio_unitario,
-                       mc.cantidad, mc.descuento, mc.preparado, mc.notas,
+                       mc.cantidad, mc.descuento, mc.preparado, mc.cantidad_completada, mc.notas,
                        p.precio AS producto_precio, p.preparacion
                 FROM mesa_consumo mc
                 LEFT JOIN productos p ON p.id = mc.id_producto
@@ -144,6 +144,17 @@ class MesaCService:
         # Recalcular el subtotal según la cantidad y el descuento finales
         new_cantidad = mesa_update.cantidad if mesa_update.cantidad is not None else current_cantidad
         new_descuento = mesa_update.descuento if mesa_update.descuento is not None else current_descuento
+        current_completed = int(row.cantidad_completada or 0)
+        if row.preparado and current_completed == 0:
+            current_completed = current_cantidad
+        new_completed = min(current_completed, new_cantidad)
+        if mesa_update.cantidad is not None:
+            update_fields.extend([
+                "cantidad_completada = :cantidad_completada",
+                "preparado = :preparado",
+            ])
+            params["cantidad_completada"] = new_completed
+            params["preparado"] = new_completed >= new_cantidad
         update_fields.append("subtotal = :subtotal")
         params["subtotal"] = self._calc_subtotal(base_precio, new_cantidad, new_descuento)
 
@@ -193,10 +204,18 @@ class MesaCService:
                 unit_subtotal = self._calc_subtotal(base_precio, 1, new_descuento)
                 first_detail = await self.db.execute(text(f"""
                     UPDATE mesa_consumo
-                    SET cantidad = 1, subtotal = :subtotal
+                    SET cantidad = 1,
+                        subtotal = :subtotal,
+                        cantidad_completada = :cantidad_completada,
+                        preparado = :preparado
                     WHERE id = :id
                     RETURNING {MESA_CONSUMO_COLUMNS};
-                """), {"id": target_mesa_id, "subtotal": unit_subtotal})
+                """), {
+                    "id": target_mesa_id,
+                    "subtotal": unit_subtotal,
+                    "cantidad_completada": min(new_completed, 1),
+                    "preparado": new_completed >= 1,
+                })
                 consumo = first_detail.mappings().one()
 
                 for _ in range(1, new_cantidad):
@@ -215,7 +234,7 @@ class MesaCService:
                         "id_mov": mesa_update.id_mov if mesa_update.id_mov is not None else row.id_mov,
                         "precio_unitario": base_precio,
                         "subtotal": unit_subtotal,
-                        "preparado": row.preparado,
+                        "preparado": False,
                         "notas": mesa_update.notas if mesa_update.notas is not None else row.notas,
                         "descuento": new_descuento,
                     })
@@ -307,9 +326,10 @@ class MesaCService:
 
         query = text("""
             UPDATE mesa_consumo
-            SET preparado = :preparado
+            SET preparado = :preparado,
+                cantidad_completada = CASE WHEN :preparado THEN cantidad ELSE 0 END
             WHERE id = :id
-            RETURNING id, id_producto, id_mov, cantidad, precio_unitario, subtotal, preparado, notas, descuento;
+            RETURNING id, id_producto, id_mov, cantidad, precio_unitario, subtotal, preparado, cantidad_completada, notas, descuento;
         """)
         
         try:

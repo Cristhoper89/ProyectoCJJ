@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class PedidoIngredienteResponse(BaseModel):
@@ -16,6 +16,7 @@ class PedidoItemResponse(BaseModel):
     id_producto: int
     producto_nombre: str
     cantidad: int
+    cantidad_completada: int
     preparado: bool
     preparacion: bool
     puede_marcar: bool
@@ -32,3 +33,4 @@ class PedidoResponse(BaseModel):
 
 class PedidoPreparadoUpdate(BaseModel):
     preparado: bool
+    cantidad: int | None = Field(default=None, gt=0)

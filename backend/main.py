@@ -57,6 +57,15 @@ async def lifespan(app: FastAPI):
                 ALTER TABLE mesa_consumo
                 ADD COLUMN IF NOT EXISTS descuento numeric(10,2) DEFAULT 0.00;
             """))
+            await conn.execute(text("""
+                ALTER TABLE mesa_consumo
+                ADD COLUMN IF NOT EXISTS cantidad_completada INTEGER NOT NULL DEFAULT 0;
+            """))
+            await conn.execute(text("""
+                UPDATE mesa_consumo
+                SET cantidad_completada = cantidad
+                WHERE preparado IS TRUE AND cantidad_completada = 0;
+            """))
             await conn.execute(text("ALTER TABLE mesa_consumo ADD COLUMN IF NOT EXISTS fecha_creacion TIMESTAMPTZ;"))
             await conn.execute(text("""
                 UPDATE mesa_consumo mc
