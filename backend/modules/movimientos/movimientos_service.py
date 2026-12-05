@@ -140,6 +140,63 @@ class MovimientoService:
             "pagos": [dict(row) for row in pagos_result.mappings().all()],
         }
 
+    async def get_movimiento_comprobante(self, movimiento_id: int) -> dict:
+        movimiento_result = await self.db.execute(
+            text("""
+                SELECT
+                    m.id, m.estado, m.propina, m.domicilio, m.total, m.id_caja,
+                    m.metodo, m.id_cliente, m.id_mesero,
+                    m."fecha-hora" AS fecha_hora,
+                    COALESCE(
+                        (SELECT b.id_mesa FROM public.barra b
+                         WHERE b.id_movimiento = m.id ORDER BY b.id_mesa LIMIT 1),
+                        (SELECT mesa.id FROM public.mesa
+                         WHERE mesa.id_mov = m.id ORDER BY mesa.id LIMIT 1)
+                    ) AS id_mesa,
+                    COALESCE(
+                        (SELECT mesa.nombre
+                         FROM public.barra b
+                         JOIN public.mesa mesa ON mesa.id = b.id_mesa
+                         WHERE b.id_movimiento = m.id ORDER BY b.id_mesa LIMIT 1),
+                        (SELECT mesa.nombre FROM public.mesa
+                         WHERE mesa.id_mov = m.id ORDER BY mesa.id LIMIT 1)
+                    ) AS nombre_mesa,
+                    c.estado AS caja_estado
+                FROM public.movimiento m
+                LEFT JOIN public.caja c ON c.id = m.id_caja
+                WHERE m.id = :id;
+            """),
+            {"id": movimiento_id},
+        )
+        movimiento = movimiento_result.mappings().first()
+        if movimiento is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="El movimiento no existe.",
+            )
+
+        consumos_result = await self.db.execute(
+            text("""
+                SELECT
+                    mc.id, mc.id_producto, p.nombre AS nombre_producto,
+                    mc.cantidad, mc.precio_unitario, COALESCE(mc.descuento, 0) AS descuento,
+                    mc.subtotal, mc.notas
+                FROM public.mesa_consumo mc
+                LEFT JOIN public.productos p ON p.id = mc.id_producto
+                WHERE mc.id_mov = :id
+                ORDER BY mc.id ASC;
+            """),
+            {"id": movimiento_id},
+        )
+        return {
+            "movimiento": {
+                key: value for key, value in dict(movimiento).items()
+                if key != "nombre_mesa"
+            },
+            "nombre_mesa": movimiento["nombre_mesa"],
+            "consumos": [dict(row) for row in consumos_result.mappings().all()],
+        }
+
     async def create_movimiento(self, movimiento_data: MovimientoCreate) -> dict:
         logger.info("SQL Nativo: Insertando movimiento.")
 

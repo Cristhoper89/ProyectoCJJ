@@ -283,6 +283,10 @@ function tarjetaMovimiento(movimiento) {
 	const origen = origenMovimiento(movimiento);
 	const cajaAbierta = cajaEstaAbierta(movimiento);
 	const acciones = [
+		`<a class="mov-card-action mov-card-print" href="${window.CabanaRoutes.withBasePath(`/factura-movimiento?id=${encodeURIComponent(movimiento.id)}`)}" target="_blank" rel="noopener">
+			<i data-lucide="printer"></i>
+			Imprimir factura
+		</a>`,
 		puedeCambiarMetodo(movimiento)
 			? `<button class="mov-card-action mov-card-payment" type="button" data-accion="cambiar-metodo" data-id="${movimiento.id}">
 				<i data-lucide="wallet-cards"></i>

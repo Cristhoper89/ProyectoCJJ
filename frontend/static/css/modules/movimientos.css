@@ -62,6 +62,8 @@ body{overflow:auto}
 .mov-badge.caja.cerrada{border-color:rgba(231,76,60,.5);color:#ef8b7e}
 .mov-card-actions{display:flex;flex-wrap:wrap;gap:8px;padding:0 20px 16px}
 .mov-card-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 12px;border:1px solid;border-radius:8px;background:transparent;font:600 11px Manrope,sans-serif;cursor:pointer}
+.mov-card-print{border-color:rgba(216,168,91,.5);background:rgba(216,168,91,.08);color:var(--color-primary);text-decoration:none}
+.mov-card-print:hover{background:rgba(216,168,91,.16)}
 .mov-card-action svg{width:14px}
 .mov-card-payment{border-color:rgba(216,168,91,.5);background:rgba(216,168,91,.08);color:var(--color-primary)}
 .mov-card-payment:hover{background:rgba(216,168,91,.16)}

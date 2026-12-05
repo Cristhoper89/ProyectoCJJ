@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comprobante de venta</title>
+    <link rel="stylesheet" href="./static/css/base/variables.css">
+    <link rel="stylesheet" href="./static/css/base/global.css">
+    <link rel="stylesheet" href="./static/css/modules/factura-movimiento.css?v=1">
+</head>
+<body>
+    <main class="receipt-page">
+        <nav class="receipt-actions" aria-label="Acciones del comprobante">
+            <a href="./movimientos">Volver a movimientos</a>
+            <button id="printReceipt" type="button" disabled>Imprimir / Guardar PDF</button>
+        </nav>
+        <p class="receipt-status" id="receiptStatus" role="status" aria-live="polite">Cargando comprobante...</p>
+        <article class="receipt" id="receipt" hidden>
+            <header class="receipt-header">
+                <h1 id="companyName">Comprobante de venta</h1>
+                <p id="companyDetails"></p>
+                <h2>COMPROBANTE DE VENTA</h2>
+                <strong id="receiptVoided" hidden>ANULADO</strong>
+                <span>INFORMATIVO - NO ES FACTURA ELECTRÓNICA</span>
+            </header>
+            <section class="receipt-meta" aria-label="Datos de la venta">
+                <div><span>FACTURA</span><strong id="receiptMovementId"></strong></div>
+                <div><span>FECHA</span><strong id="receiptDate"></strong></div>
+                <div><span>MESA / BARRA</span><strong id="receiptTable"></strong></div>
+                <div><span>MÉTODO DE PAGO</span><strong id="receiptPayment"></strong></div>
+                <div><span>CLIENTE</span><strong>CLIENTES EN GENERAL</strong></div>
+            </section>
+            <section class="receipt-items" aria-label="Productos">
+                <strong>DETALLE DE PRODUCTOS</strong>
+                <div id="receiptItems"></div>
+            </section>
+            <section class="receipt-lines" aria-label="Totales">
+                <div class="receipt-line"><span>Subtotal</span><strong id="receiptSubtotal"></strong></div>
+                <div class="receipt-line" id="discountLine" hidden><span>Descuento</span><strong id="receiptDiscount"></strong></div>
+                <div class="receipt-line"><span>Propina</span><strong id="receiptTip"></strong></div>
+                <div class="receipt-line"><span>Domicilio</span><strong id="receiptDelivery"></strong></div>
+                <div class="receipt-line receipt-total"><span>TOTAL</span><strong id="receiptTotal"></strong></div>
+            </section>
+            <footer class="receipt-footer">
+                <span>Este comprobante es informativo y no es una factura electrónica.</span>
+                <span>¡Gracias por su visita!</span>
+            </footer>
+        </article>
+    </main>
+    <script src="./static/js/api-config.js?v=2"></script>
+    <script src="./static/js/factura-movimiento.js?v=1"></script>
+</body>
+</html>

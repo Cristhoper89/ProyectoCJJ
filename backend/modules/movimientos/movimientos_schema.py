@@ -56,6 +56,21 @@ class MovimientoDetalleResponse(BaseModel):
     consumos: list[MovimientoConsumoDetalle]
     pagos: list[MovimientoPagoDetalleResponse]
 
+class MovimientoComprobanteConsumo(BaseModel):
+    id: int
+    id_producto: int
+    nombre_producto: Optional[str] = None
+    cantidad: int
+    precio_unitario: Decimal
+    descuento: Decimal
+    subtotal: Decimal
+    notas: Optional[str] = None
+
+class MovimientoComprobanteResponse(BaseModel):
+    movimiento: MovimientoResponse
+    nombre_mesa: Optional[str] = None
+    consumos: list[MovimientoComprobanteConsumo]
+
 class MovimientoUpdate(BaseModel):
     estado: Optional[bool] = Field(None, description="Estado del movimiento")
     propina: Optional[Decimal] = Field(None, description="Valor de la propina")

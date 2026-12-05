@@ -7,6 +7,7 @@ from core.security import get_current_user
 from core.mesa_realtime import notify_mesa_change
 from modules.movimientos.movimientos_schema import (
     MovimientoCreate,
+    MovimientoComprobanteResponse,
     MovimientoDetalleResponse,
     MovimientoPaginaResponse,
     MovimientoResponse,
@@ -53,6 +54,17 @@ async def read_movimiento_detalle(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acceso denegado. Rol insuficiente.")
     service = MovimientoService(db)
     return await service.get_movimiento_detalle(movimiento_id)
+
+@router.get("/{movimiento_id}/comprobante", response_model=MovimientoComprobanteResponse, status_code=status.HTTP_200_OK)
+async def read_movimiento_comprobante(
+    movimiento_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    if current_user["role_name"] not in ["Administrador", "Cajero", "Mesero"]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acceso denegado. Rol insuficiente.")
+    service = MovimientoService(db)
+    return await service.get_movimiento_comprobante(movimiento_id)
 
 @router.post("/", response_model=MovimientoResponse, status_code=status.HTTP_201_CREATED)
 async def add_movimiento(
