@@ -42,6 +42,15 @@ These steps are for a new, empty PostgreSQL database. Do not run
    The application startup applies compatibility changes but does not create
    the base schema.
 
+### Configure the login logo
+
+Sign in as an administrator, open **Configuración**, choose a PNG, JPG, or
+WEBP image up to 5 MB under **Logo principal**, and save it. The image is
+stored in Cloudinary and its URL is saved in that deployment's database; it is
+shown on the login screen only. The backend adds the required database columns
+on startup. Deployments using separate databases can therefore keep different
+logos while sharing the same application code.
+
 ### Start the development server
 
 ```bash

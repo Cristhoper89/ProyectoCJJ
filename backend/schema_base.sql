@@ -94,6 +94,8 @@ CREATE TABLE public.configuracion (
     propina boolean DEFAULT true NOT NULL,
     valor_propina numeric(5,2) DEFAULT 10 NOT NULL,
     alerta_bajo_stock boolean DEFAULT false NOT NULL,
+    logo_url text,
+    logo_public_id text,
     CONSTRAINT configuracion_id_check CHECK ((id = 1)),
     CONSTRAINT configuracion_valor_propina_check CHECK (((valor_propina >= (0)::numeric) AND (valor_propina <= (100)::numeric)))
 );

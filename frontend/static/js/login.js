@@ -27,6 +27,19 @@ const email = document.getElementById("email");
 const password = document.getElementById("password");
 const loginMessage = document.getElementById("loginMessage");
 const showPassword = document.querySelector(".show-password");
+const loginLogo = document.getElementById("loginLogo");
+
+fetch(`${API_URL}/configuracion/logo`, { cache: "no-store" })
+    .then(response => {
+        if (!response.ok) throw new Error(`No se pudo cargar el logo (${response.status}).`);
+        return response.json();
+    })
+    .then(data => {
+        if (typeof data.logo_url === "string" && data.logo_url.trim()) {
+            loginLogo.src = data.logo_url;
+        }
+    })
+    .catch(error => console.error("No se pudo cargar el logo configurado para el inicio de sesión.", error));
 
 // ======================================================
 // MOSTRAR / OCULTAR CONTRASEÑA

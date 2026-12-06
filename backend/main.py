@@ -37,6 +37,8 @@ async def lifespan(app: FastAPI):
     configure_cloudinary()
     try:
         async with engine.begin() as conn:
+            await conn.execute(text("ALTER TABLE configuracion ADD COLUMN IF NOT EXISTS logo_url TEXT;"))
+            await conn.execute(text("ALTER TABLE configuracion ADD COLUMN IF NOT EXISTS logo_public_id TEXT;"))
             await conn.execute(text("ALTER TABLE mesa ADD COLUMN IF NOT EXISTS nombre VARCHAR(100);"))
             await conn.execute(text("ALTER TABLE ingredientes ADD COLUMN IF NOT EXISTS estado BOOLEAN DEFAULT TRUE;"))
             await conn.execute(text("UPDATE ingredientes SET estado = FALSE WHERE estado IS NULL;"))

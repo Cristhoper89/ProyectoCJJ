@@ -17,7 +17,10 @@ const editConfiguration = document.getElementById("editConfiguration");
 const cancelConfiguration = document.getElementById("cancelConfiguration");
 const saveConfiguration = document.getElementById("saveConfiguration");
 const automaticPrint = document.getElementById("automaticPrint");
-const companyInputs = [...configurationForm.querySelectorAll(".configuration-field input")];
+const companyInputs = [...configurationForm.querySelectorAll(".configuration-field input:not([type='file'])")];
+const mainLogoPreview = document.getElementById("mainLogoPreview");
+const mainLogoFile = document.getElementById("mainLogoFile");
+const saveMainLogo = document.getElementById("saveMainLogo");
 const systemConfigurationForm = document.getElementById("systemConfigurationForm");
 const automaticTip = document.getElementById("automaticTip");
 const tipPercent = document.getElementById("tipPercent");
@@ -25,6 +28,8 @@ const lowStockAlert = document.getElementById("lowStockAlert");
 const editSystemConfiguration = document.getElementById("editSystemConfiguration");
 const cancelSystemConfiguration = document.getElementById("cancelSystemConfiguration");
 const saveSystemConfiguration = document.getElementById("saveSystemConfiguration");
+let logoPreviewObjectUrl = null;
+let savingLogo = false;
 
 function configurationHeaders() {
     return {
@@ -76,8 +81,16 @@ function renderCompany(data) {
     document.getElementById("companyPhone").value = data.telefono || "";
     document.getElementById("companyEmail").value = data.correo || "";
     automaticPrint.checked = data.impresion_automatica ?? true;
+    mainLogoPreview.src = data.logo_url || window.CabanaRoutes.withBasePath("/static/img/logo.png");
     setConfigurationEditing(false);
     showConfigurationState("ready");
+}
+
+function releaseLogoPreviewObjectUrl() {
+    if (logoPreviewObjectUrl) {
+        URL.revokeObjectURL(logoPreviewObjectUrl);
+        logoPreviewObjectUrl = null;
+    }
 }
 
 function setConfigurationEditing(value) {
@@ -157,6 +170,69 @@ editSystemConfiguration.addEventListener("click", () => setSystemConfigurationEd
 cancelSystemConfiguration.addEventListener("click", cancelSystemConfigurationEdit);
 automaticTip.addEventListener("change", () => {
     if (editingSystemConfiguration) setSystemConfigurationEditing(true);
+});
+
+mainLogoFile.addEventListener("change", () => {
+    const file = mainLogoFile.files[0];
+    if (!file) return;
+
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+        mainLogoFile.value = "";
+        releaseLogoPreviewObjectUrl();
+        mainLogoPreview.src = company.logo_url || window.CabanaRoutes.withBasePath("/static/img/logo.png");
+        saveMainLogo.hidden = true;
+        setConfigurationMessage("Selecciona una imagen PNG, JPG o WEBP que no supere los 5 MB.", "error");
+        return;
+    }
+
+    releaseLogoPreviewObjectUrl();
+    logoPreviewObjectUrl = URL.createObjectURL(file);
+    mainLogoPreview.src = logoPreviewObjectUrl;
+    saveMainLogo.hidden = false;
+    setConfigurationMessage("Vista previa del nuevo logo. Guarda para aplicarlo.", "warning");
+});
+
+saveMainLogo.addEventListener("click", async () => {
+    const file = mainLogoFile.files[0];
+    if (!file || savingLogo) return;
+
+    savingLogo = true;
+    saveMainLogo.disabled = true;
+    setConfigurationMessage("Subiendo logo...");
+    try {
+        const formData = new FormData();
+        formData.append("file", file);
+        const response = await fetch(`${CONFIGURATION_API_URL}/configuracion/logo`, {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${localStorage.getItem("access_token") || ""}` },
+            body: formData
+        });
+        const raw = await response.text();
+        let data = null;
+        if (raw) {
+            try {
+                data = JSON.parse(raw);
+            } catch {
+                data = raw;
+            }
+        }
+        if (!response.ok) {
+            const detail = typeof data === "object" && data !== null ? data.detail || data.message : data;
+            throw new Error(typeof detail === "string" ? detail : "No fue posible guardar el logo.");
+        }
+
+        company.logo_url = data.logo_url;
+        mainLogoPreview.src = data.logo_url;
+        mainLogoFile.value = "";
+        saveMainLogo.hidden = true;
+        releaseLogoPreviewObjectUrl();
+        setConfigurationMessage("Logo principal guardado correctamente.", "success");
+    } catch (error) {
+        setConfigurationMessage(error.message || "No fue posible guardar el logo.", "error");
+    } finally {
+        savingLogo = false;
+        saveMainLogo.disabled = false;
+    }
 });
 
 configurationForm.addEventListener("submit", async event => {
