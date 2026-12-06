@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guía para exponer · Proyecto CJJ (LaCabaña)</title>
+<style>
+  :root{
+    --ink:#1d2430; --muted:#5d6878; --paper:#f7f5ef; --card:#ffffff;
+    --line:#e3ded2; --gold:#f0b53f; --blue:#3a6ea5; --green:#2f8f6b;
+    --red:#c4573d; --purple:#7b5ea7; --shadow:0 6px 22px rgba(29,36,48,.08);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font:16px/1.6 "Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  .wrap{max-width:1120px;margin:0 auto;padding:0 22px 80px}
+
+  /* ---------- cabecera ---------- */
+  header{
+    background:linear-gradient(120deg,#172033,#243651);
+    color:#fff;padding:46px 22px 40px;border-bottom:5px solid var(--gold);
+  }
+  header .inner{max-width:1120px;margin:0 auto}
+  .kicker{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);font-weight:700}
+  h1{margin:8px 0 6px;font-size:clamp(28px,5vw,44px);line-height:1.1}
+  header p{margin:0 0 18px;color:#cbd5e1;max-width:760px;font-size:17px}
+  .chips span{
+    display:inline-block;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);
+    padding:5px 11px;border-radius:99px;font-size:12px;margin:0 6px 6px 0;
+  }
+  .btn{
+    display:inline-block;background:var(--gold);color:#1a2230;font-weight:700;text-decoration:none;
+    padding:11px 18px;border-radius:9px;margin:14px 8px 0 0;font-size:14px;border:0;cursor:pointer;
+  }
+  .btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45)}
+
+  /* ---------- navegación ---------- */
+  nav{
+    position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);
+    box-shadow:0 2px 10px rgba(0,0,0,.04);
+  }
+  nav .inner{max-width:1120px;margin:0 auto;display:flex;gap:4px;overflow-x:auto;padding:8px 22px}
+  nav a{color:var(--muted);text-decoration:none;font-size:13px;font-weight:600;padding:7px 11px;border-radius:7px;white-space:nowrap}
+  nav a:hover{background:#f1eee6;color:var(--ink)}
+
+  /* ---------- bloques ---------- */
+  section{padding-top:46px}
+  h2{font-size:26px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+  h2 .num{background:var(--ink);color:#fff;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:16px;flex:none}
+  .sub{color:var(--muted);margin:0 0 20px;font-size:15px}
+
+  .callout{
+    background:#fff;border-left:6px solid var(--gold);border-radius:0 12px 12px 0;
+    padding:20px 24px;box-shadow:var(--shadow);font-size:18px;line-height:1.55;
+  }
+  .callout b{color:#8a5a00}
+
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
+  th{background:#eef1f5;text-align:left;font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  th,td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+  tr:last-child td{border-bottom:0}
+  tbody tr:nth-child(even){background:#fbfaf6}
+  td strong{color:var(--blue)}
+
+  /* mapa */
+  .lane{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 18px;box-shadow:var(--shadow);text-align:center;font-weight:700}
+  .lane small{display:block;font-weight:400;color:var(--muted);font-size:12px;margin-top:3px}
+  .down{text-align:center;color:var(--gold);font-size:26px;line-height:1;margin:6px 0;font-weight:800}
+  .groups{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:6px}
+  .group{background:#fff;border-radius:12px;padding:16px 18px;box-shadow:var(--shadow);border-top:5px solid var(--c)}
+  .group h3{margin:0 0 6px;font-size:16px}
+  .group p{margin:0;font-size:13px;color:var(--muted)}
+  .group code{background:#f2f0ea;padding:2px 6px;border-radius:5px;font-size:12px;color:var(--ink)}
+  .note{font-size:13px;color:var(--muted);background:#fbf7ea;border:1px dashed var(--gold);padding:12px 16px;border-radius:10px;margin-top:16px}
+
+  /* tarjetas de módulos */
+  .cards{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+  .card{background:var(--card);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow);border-left:6px solid var(--c)}
+  .card h3{margin:0 0 10px;font-size:18px;display:flex;gap:9px;align-items:center}
+  .card .ico{font-size:22px}
+  .card dl{margin:0}
+  .card dt{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:800;margin-top:10px}
+  .card dd{margin:3px 0 0;font-size:14px}
+  .say{
+    margin-top:12px;background:#f4f8f4;border:1px solid #cfe5d6;border-radius:9px;
+    padding:10px 13px;font-size:14px;font-style:italic;color:#205c42;
+  }
+  .say::before{content:"🗣 Di: ";font-style:normal;font-weight:800}
+
+  /* flujo */
+  ol.flow{list-style:none;counter-reset:f;padding:0;margin:0}
+  ol.flow li{
+    counter-increment:f;position:relative;background:#fff;border-radius:12px;
+    padding:16px 18px 16px 66px;margin-bottom:12px;box-shadow:var(--shadow);
+  }
+  ol.flow li::before{
+    content:counter(f);position:absolute;left:16px;top:16px;width:34px;height:34px;
+    background:var(--blue);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:800;
+  }
+  ol.flow b{font-size:15px}
+  ol.flow p{margin:4px 0 0;font-size:14px}
+
+  /* tiempo real */
+  .rt{background:#172033;color:#e8eef6;border-radius:14px;padding:22px 24px;box-shadow:var(--shadow)}
+  .rt h3{margin:0 0 10px;color:var(--gold)}
+  .rt .chain{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;margin:12px 0}
+  .rt .chain span{background:rgba(255,255,255,.1);border-radius:8px;padding:7px 11px}
+  .rt .chain i{color:var(--gold);font-style:normal;font-weight:800}
+
+  /* guion */
+  .script{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:8px 26px 22px}
+  .script p{position:relative;padding:14px 0 14px 78px;border-bottom:1px dashed var(--line);margin:0;font-size:16px;line-height:1.7}
+  .script p:last-child{border-bottom:0}
+  .script p::before{
+    content:attr(data-t);position:absolute;left:0;top:16px;background:var(--gold);color:#4a3200;
+    font-size:11px;font-weight:800;padding:3px 8px;border-radius:6px;font-family:Consolas,monospace;
+  }
+  .script em{color:var(--muted);font-size:13px}
+
+  /* preguntas */
+  details{background:#fff;border-radius:11px;margin-bottom:9px;box-shadow:var(--shadow);overflow:hidden}
+  summary{cursor:pointer;padding:14px 18px;font-weight:700;font-size:15px;list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"▸ ";color:var(--gold);font-size:18px}
+  details[open] summary::before{content:"▾ "}
+  details .ans{padding:0 18px 16px;font-size:14px;color:#374151}
+
+  .tricks{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .trick{background:#fff;border-radius:12px;padding:16px;box-shadow:var(--shadow);font-size:14px}
+  .trick b{color:var(--red)}
+
+  footer{text-align:center;color:var(--muted);font-size:13px;margin-top:50px;border-top:1px solid var(--line);padding-top:20px}
+
+  @media(max-width:800px){
+    .groups,.cards,.tricks{grid-template-columns:1fr}
+    .script p{padding-left:0;padding-top:34px}
+    .script p::before{top:8px}
+  }
+  @media print{
+    body{background:#fff;font-size:12px}
+    nav,.btn{display:none!important}
+    header{padding:18px 0;background:#172033!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    section{padding-top:20px;break-inside:avoid}
+    .card,.group,.script,details,ol.flow li{break-inside:avoid;box-shadow:none;border:1px solid #ccc}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="inner">
+    <div class="kicker">Repaso para exponer · Proyecto CJJ</div>
+    <h1>Sistema para un restaurante: <em>LaCabaña</em></h1>
+    <p>Web para meseros, cajeros y cocina + app para clientes + una API que piensa por todos. Esta guía te dice <strong>qué es cada pieza, cómo se conecta y qué frase decir</strong>.</p>
+    <div class="chips">
+      <span>FastAPI</span><span>PostgreSQL</span><span>JavaScript</span>
+      <span>JWT + bcrypt</span><span>Cloudinary</span><span>WebSocket</span>
+    </div>
+    <button class="btn" onclick="window.print()">🖨 Imprimir / guardar PDF</button>
+    <a class="btn ghost" href="#guion">Ir al guion literal ↓</a>
+  </div>
+</header>
+
+<nav><div class="inner">
+  <a href="#idea">1. Idea</a><a href="#analogia">2. Analogía</a><a href="#mapa">3. Mapa</a>
+  <a href="#modulos">4. Módulos</a><a href="#flujo">5. Flujo</a><a href="#tiempo">6. Tiempo real</a>
+  <a href="#roles">7. Roles</a><a href="#guion">8. Guion</a><a href="#preguntas">9. Preguntas</a>
+  <a href="#trucos">10. Trucos</a>
+</div></nav>
+
+<div class="wrap">
+
+<section id="idea">
+  <h2><span class="num">1</span> La idea en una frase</h2>
+  <p class="sub">Si solo recuerdas esto, ya sabes de qué va el proyecto.</p>
+  <div class="callout">
+    <b>"Es el programa de un restaurante: la web muestra y toma pedidos, la API decide y valida, PostgreSQL guarda todo, y un aviso instantáneo actualiza las pantallas cuando algo cambia."</b>
+  </div>
+</section>
+
+<section id="analogia">
+  <h2><span class="num">2</span> Entiéndelo como un restaurante real</h2>
+  <p class="sub">Esta tabla es la mejor forma de explicarlo sin tecnicismos.</p>
+  <table>
+    <thead><tr><th>En el proyecto</th><th>En la vida real</th><th>Qué hace</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Frontend (HTML + JS)</strong></td><td>El mesero con su libreta</td><td>Muestra las mesas, toma pedidos y manda los datos a la API.</td></tr>
+      <tr><td><strong>API FastAPI</strong></td><td>El cocinero que recibe el pedido</td><td>Revisa que esté bien, decide qué hacer y escribe en la base de datos.</td></tr>
+      <tr><td><strong>PostgreSQL</strong></td><td>La despensa y el archivo</td><td>Guarda mesas, platos, pedidos y ventas.</td></tr>
+      <tr><td><strong>Cloudinary</strong></td><td>La cámara del restaurante</td><td>Guarda las fotos de los platos.</td></tr>
+      <tr><td><strong>WebSocket</strong></td><td>El timbre de cocina</td><td>Avisa: "¡hay un cambio nuevo!" sin recargar la página.</td></tr>
+      <tr><td><strong>Caja</strong></td><td>El cuaderno del cajero</td><td>Cuenta el dinero del turno y dice si sobra o falta efectivo.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="mapa">
+  <h2><span class="num">3</span> Mapa de conexiones</h2>
+  <p class="sub">Dibuja esto en la pizarra: arriba quien habla, abajo los grupos de módulos.</p>
+
+  <div class="lane"><b>🌐 NAVEGADOR (web) + 📱 MÓVIL</b><small>páginas HTML / pantallas que envían peticiones con un token</small></div>
+  <div class="down">▼</div>
+  <div class="lane"><b>⚙️ API FASTAPI</b><small>20 routers · valida con Pydantic · consulta con SQL</small></div>
+  <div class="down">▼</div>
+  <div class="lane"><b>🗄 POSTGRESQL</b><small>guarda todo · además dispara los avisos en tiempo real</small></div>
+  <div class="down">▼</div>
+
+  <div class="groups">
+    <div class="group" style="--c:var(--purple)">
+      <h3>🔐 Identidad</h3>
+      <p><code>auth</code> · <code>users</code> · <code>roles</code><br>Quién eres y qué puedes hacer.</p>
+    </div>
+    <div class="group" style="--c:var(--green)">
+      <h3>📖 Catálogo</h3>
+      <p><code>categorias</code> · <code>productos</code> · <code>ingredientes</code> · <code>opciones</code> · <code>carta</code><br>El menú del restaurante.</p>
+    </div>
+    <div class="group" style="--c:var(--blue)">
+      <h3>🍽 Operación</h3>
+      <p><code>mesas</code> · <code>mesasC</code> · <code>pedido</code> · <code>movimientos</code><br>Abrir, pedir, cocinar y cobrar.</p>
+    </div>
+    <div class="group" style="--c:var(--red)">
+      <h3>💰 Administración</h3>
+      <p><code>cajas</code> · <code>gastos</code> · <code>empresa</code> · <code>configuracion</code><br>Cuentas y ajustes del negocio.</p>
+    </div>
+  </div>
+
+  <div class="note"><b>Frase clave:</b> "Los módulos casi no se llaman entre sí: comparten tablas. Por ejemplo, <em>pedido</em> no crea platos, solo lee lo que <em>consumos</em> ya escribió."</div>
+</section>
+
+<section id="modulos">
+  <h2><span class="num">4</span> Los 6 bloques, explicados fácil</h2>
+  <p class="sub">Para cada bloque tienes: qué es, con quién se conecta y la frase exacta que puedes decir.</p>
+  <div class="cards">
+
+    <div class="card" style="--c:var(--purple)">
+      <h3><span class="ico">🔐</span> 1. Identidad</h3>
+      <dl>
+        <dt>Qué es</dt>
+        <dd>Login, usuarios y roles. Al entrar te dan un <b>token JWT de 30 minutos</b>. Si fallas 5 veces la contraseña, te bloquean 24 h y puedes desbloquearte por correo.</dd>
+        <dt>Con quién se conecta</dt>
+        <dd><code>users → roles</code>. Todas las rutas le preguntan al token: "¿quién eres?". El rol real se lee de la base de datos.</dd>
+      </dl>
+      <div class="say">Primero el sistema pregunta quién eres; con eso decide qué menú ves y qué acciones te deja hacer.</div>
+    </div>
+
+    <div class="card" style="--c:var(--green)">
+      <h3><span class="ico">📖</span> 2. Catálogo</h3>
+      <dl>
+        <dt>Qué es</dt>
+        <dd>El menú: <b>categorías → productos → receta de ingredientes → opciones</b> (tamaño, salsas). La <b>carta</b> junta todo y se lo muestra al cliente.</dd>
+        <dt>Con quién se conecta</dt>
+        <dd>Los productos toman el precio cuando se agrega un consumo; la carta solo muestra lo que esté activo; las fotos van a Cloudinary.</dd>
+      </dl>
+      <div class="say">El catálogo es como el menú impreso: qué hay, de qué está hecho y cómo lo puedo personalizar.</div>
+    </div>
+
+    <div class="card" style="--c:var(--blue)">
+      <h3><span class="ico">🍽</span> 3. Mesas y consumos</h3>
+      <dl>
+        <dt>Qué es</dt>
+        <dd>Al abrir una mesa se crea una <b>cuenta (movimiento)</b> en cero. Cada plato que agregas es una <b>línea de consumo</b>. Si va a cocina, se separa una fila por plato.</dd>
+        <dt>Con quién se conecta</dt>
+        <dd><code>mesa → movimiento → consumo → producto</code>. Los "sin cebolla / extra queso" se guardan como modificadores.</dd>
+      </dl>
+      <div class="say">La mesa no es la cuenta: la cuenta es el movimiento. La mesa solo dice "estoy ocupada y apunto a esa cuenta".</div>
+    </div>
+
+    <div class="card" style="--c:var(--green)">
+      <h3><span class="ico">👨‍🍳</span> 4. Cocina</h3>
+      <dl>
+        <dt>Qué es</dt>
+        <dd>Una pantalla que lista los platos pendientes y los va marcando como <b>listos</b>. Solo la ven Admin y Cocina.</dd>
+        <dt>Con quién se conecta</dt>
+        <dd>Lee los consumos que crearon meseros o el QR del cliente, y avisa al marcar un plato.</dd>
+      </dl>
+      <div class="say">Cocina no inventa pedidos: solo mira lo que ya escribieron y los va marcando uno por uno.</div>
+    </div>
+
+    <div class="card" style="--c:var(--red)">
+      <h3><span class="ico">💰</span> 5. Caja</h3>
+      <dl>
+        <dt>Qué es</dt>
+        <dd>Abrir turno, cobrar y cerrar. La fórmula es: <b>inicial + ventas − gastos − propinas</b>. Si cuentas el efectivo, calcula si sobra o falta.</dd>
+        <dt>Con quién se conecta</dt>
+        <dd>Cada movimiento lleva el <code>id</code> de su caja, por eso el cierre suma las ventas solo, sin sumar a mano.</dd>
+      </dl>
+      <div class="say">La caja no cuenta a mano: las ventas le llegan solas porque cada cuenta recuerda de qué caja es.</div>
+    </div>
+
+    <div class="card" style="--c:var(--gold)">
+      <h3><span class="ico">⚙️</span> 6. Ajustes</h3>
+      <dl>
+        <dt>Qué es</dt>
+        <dd><b>Empresa</b> (datos para el comprobante), <b>configuración</b> (propina sugerida y alerta de stock) y <b>proveedores</b>.</dd>
+        <dt>Con quién se conecta</dt>
+        <dd>La propina que sugiere el front viaja hasta el movimiento y termina influencingo el cierre de caja.</dd>
+      </dl>
+      <div class="say">Son los ajustes de la tienda: nombre para el comprobante, porcentaje de propina y avisos de stock.</div>
+    </div>
+
+  </div>
+</section>
+
+<section id="flujo">
+  <h2><span class="num">5</span> El flujo estrella (paso a paso)</h2>
+  <p class="sub">Esta es la parte que más impresiona al profesor: explicar el recorrido completo de una mesa.</p>
+  <ol class="flow">
+    <li><b>Abrir la caja.</b><p>Si no hay una caja abierta, el sistema no deja abrir una mesa. Es la condición inicial.</p></li>
+    <li><b>Abrir la mesa.</b><p>Se crea un <code>movimiento</code> en 0 unido a esa caja. La mesa queda ocupada y apunta a la cuenta.</p></li>
+    <li><b>Agregar platos.</b><p>Cada plato se guarda con el precio del catálogo. Si es de cocina, se crea una fila por unidad para marcarlas de una en una.</p></li>
+    <li><b>La cocina lo ve.</b><p>Aparece en <code>/pedido</code> y se marca "listo". Al marcarlo se dispara el aviso en tiempo real.</p></li>
+    <li><b>El cliente también puede pedir por QR.</b><p>Desde la carta elige plato, "sin/extra" ingredientes y opciones; todo se guarda en la misma cuenta.</p></li>
+    <li><b>Cobrar.</b><p>Se descuenta el stock, se guarda el total y el método de pago, y la mesa queda libre otra vez.</p></li>
+    <li><b>Cerrar la caja.</b><p>Se suman las ventas, se restan gastos y propinas, y se calcula la diferencia con el efectivo contado.</p></li>
+  </ol>
+</section>
+
+<section id="tiempo">
+  <h2><span class="num">6</span> ¿Cómo funciona el "tiempo real"?</h2>
+  <p class="sub">Explicación en lenguaje sencillo.</p>
+  <div class="rt">
+    <h3>El timbre del restaurante 📢</h3>
+    <p>Cuando cambia algo (una mesa, un plato, un cobro), el backend "grita" un aviso en PostgreSQL. Un oidor lo escucha y lo reenvía por WebSocket a todas las pantallas abiertas. Por eso mesas y cocina se actualizan <b>solitas, sin recargar</b>.</p>
+    <div class="chain">
+      <span>Cambio en mesa / pedido</span><i>→</i><span>pg_notify (el grito)</span><i>→</i><span>listener asyncpg (el oído)</span><i>→</i><span>WebSocket /ws/mesas</span><i>→</i><span>Pantallas se recargan</span>
+    </div>
+    <p style="margin:0;font-size:13px;color:#9fb0c5">Nota técnica: el WebSocket valida el token a mano, porque ahí no se puede usar la herramienta normal de autenticación.</p>
+  </div>
+</section>
+
+<section id="roles">
+  <h2><span class="num">7</span> Los 5 roles</h2>
+  <p class="sub">Quién ve qué. El menú se arma automáticamente según el rol.</p>
+  <table>
+    <thead><tr><th>Rol</th><th>Pantallas principales</th><th>Al entrar</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Administrador</strong></td><td>Todo: usuarios, caja, productos, reportes, configuración</td><td>/mesas</td></tr>
+      <tr><td><strong>Cajero</strong></td><td>Caja, mesas, movimientos, catálogos, carta</td><td>/mesas</td></tr>
+      <tr><td><strong>Mesero</strong></td><td>Mesas, productos, carta</td><td>/mesas</td></tr>
+      <tr><td><strong>Cocina</strong></td><td>Pedidos, productos, carta</td><td>/pedidos</td></tr>
+      <tr><td><strong>Cliente</strong></td><td>Solo carta y perfil</td><td>/carta</td></tr>
+    </tbody>
+  </table>
+  <div class="note">El menú que ve el usuario es solo visual; <b>la seguridad de verdad está en la API</b>, que comprueba el rol en cada petición.</div>
+</section>
+
+<section id="guion">
+  <h2><span class="num">8</span> Guion literal para decir (≈ 6 minutos)</h2>
+  <p class="sub">Léelo tal cual, pausadamente. Las indicaciones entre cursiva son para ti, no las digas.</p>
+  <div class="script">
+
+    <p data-t="0:00">"Buenos días. Voy a presentar el Proyecto CJJ: un sistema para administrar un restaurante llamado LaCabaña. La idea es sencilla: tiene una parte web para meseros, cajeros y cocina, una aplicación para los clientes, y una API que es la que realmente decide todo."</p>
+
+    <p data-t="0:30">"Empecemos por la arquitectura. <em>—señala el mapa—</em> La web son páginas HTML con JavaScript, servidas por nginx. No es una aplicación de una sola página: cada pantalla es un archivo distinto, como Mesas, Pedidos o Caja. Todas esas páginas hablan con una API hecha en FastAPI. FastAPI usa PostgreSQL para guardar la información, Cloudinary para las fotos de los platos, y un WebSocket para avisar en tiempo real cuando algo cambia."</p>
+
+    <p data-t="1:15">"Lo primero que hace el sistema es saber quién eres. Al iniciar sesión se genera un token que dura 30 minutos y viaja en cada petición. Si fallas la contraseña cinco veces, la cuenta se bloquea 24 horas, y hay recuperación por correo. Según tu rol —Administrador, Cajero, Mesero, Cocina o Cliente— ves un menú u otro, y la API te permite unas cosas u otras."</p>
+
+    <p data-t="2:00">"Después está el catálogo, que es como el menú impreso. Hay categorías, dentro de las categorías hay productos, cada producto tiene una receta de ingredientes y puede tener opciones, como el tamaño o las salsas. El módulo de carta es el que junta todo y se lo muestra al cliente, tanto en la web como en la app móvil mediante un código QR."</p>
+
+    <p data-t="2:45">"Ahora viene la parte operativa, que es la más importante. Cuando abro una mesa, no estoy creando una venta: estoy creando una cuenta, llamada movimiento, en cero y ligada a la caja abierta. La mesa solo queda marcada como ocupada y apunta a esa cuenta. Después, cada plato que agrego se guarda como una línea de consumo, tomando el precio del catálogo. Si el plato va a cocina, se separa una fila por cada unidad, para que cocina pueda marcar cada plato como listo."</p>
+
+    <p data-t="3:45">"Cocina simplemente lee esas líneas en su pantalla y las va marcando. Y aquí entra el tiempo real: cada cambio dispara un aviso en PostgreSQL; un listener lo escucha y lo manda por WebSocket a todas las pantallas. Por eso cocina y meseros ven los cambios sin recargar la página."</p>
+
+    <p data-t="4:30">"Al cobrar, el sistema descuenta el stock de los productos, guarda el total y el método de pago, y deja la mesa libre. Finalmente, al cerrar la caja, se suman todas las ventas de ese turno, se restan los gastos y las propinas, y si el cajero cuenta el efectivo se calcula la diferencia entre lo esperado y lo contado. El cierre y la apertura del siguiente turno ocurren en una sola transacción."</p>
+
+    <p data-t="5:30">"Para terminar: los puntos fuertes son que el proyecto está dividido por módulos, usa SQL con parámetros, bloqueos para evitar errores y borrado lógico para no perder información. Como mejoras, movería las credenciales del correo al archivo de configuración, centralizaría la validación de roles y unificaría las zonas horarias. Eso sería todo. Muchas gracias."</p>
+
+  </div>
+</section>
+
+<section id="preguntas">
+  <h2><span class="num">9</span> Si te preguntan esto… responde eso</h2>
+  <p class="sub">Haz clic en cada pregunta para ver la respuesta corta.</p>
+
+  <details><summary>¿Por qué usan SQL directo y no un ORM?</summary><div class="ans">Para tener control total de consultas complejas (agrupaciones, subconsultas). Además todo va con parámetros <code>:nombre</code>, así que no hay inyección SQL.</div></details>
+  <details><summary>¿Dónde se descuenta el stock?</summary><div class="ans">Solo al <b>cobrar</b> (en <code>finalizar_mesa</code>). No se descuenta al agregar un plato ni al cancelar.</div></details>
+  <details><summary>¿Cómo calcula la caja el total?</summary><div class="ans">No lo suma la interfaz. Cada movimiento guarda su <code>id_caja</code>, y el cierre suma esos movimientos directamente de la base de datos.</div></details>
+  <details><summary>¿Qué es un "movimiento"?</summary><div class="ans">Es la cuenta de una mesa o de la barra. Nace al abrir, acumula consumos y se congela al cobrar. Es lo que luego cuenta la caja.</div></details>
+  <details><summary>¿Por qué un plato de cocina se divide en varias filas?</summary><div class="ans">Para poder marcar cada plato como listo de forma independiente. Un plato = una fila con su propio estado <code>preparado</code>.</div></details>
+  <details><summary>¿Las opciones (tamaño, salsas) cambian el precio?</summary><div class="ans">No. El precio siempre viene del catálogo; las opciones se guardan como texto en las notas para que cocina sepa cómo prepararlo.</div></details>
+  <details><summary>¿Qué significa "borrado lógico"?</summary><div class="ans">En vez de borrar la fila, se pone <code>estado = false</code>. Así no se pierde el historial. Se usa en categorías, productos e ingredientes.</div></details>
+  <details><summary>¿Cómo se conecta la app móvil?</summary><div class="ans">Consume los mismos endpoints: <code>/carta/</code> para el menú, <code>/carta/mesas/.../activar</code> y <code>/pedidos</code> para pedir por QR, y el WebSocket para ver cambios.</div></details>
+  <details><summary>¿La interfaz decide los permisos?</summary><div class="ans">Solo para mostrar u ocultar botones. La autoridad real está en la API, que valida el rol en cada endpoint.</div></details>
+  <details><summary>¿Qué mejorarías del proyecto?</summary><div class="ans">Credenciales del correo al <code>.env</code>, una sola función de validación de roles, unificar zonas horarias, y usar el endpoint de cierre+apertura atómico que ya existe.</div></details>
+</section>
+
+<section id="trucos">
+  <h2><span class="num">10</span> Trucos si te trabas</h2>
+  <div class="tricks">
+    <div class="trick"><b>Si olvidas un módulo:</b> di "todos siguen el mismo patrón: ruta → servicio → consulta SQL → tabla". Siempre aciertas.</div>
+    <div class="trick"><b>Palabras clave:</b> movimiento = cuenta, consumo = línea del pedido, pg_notify = el timbre de cocina.</div>
+    <div class="trick"><b>Si te preguntan algo raro:</b> "eso está en el frontend, no en la API" o "es una mejora pendiente". Mejor decirlo con seguridad que improvisar.</div>
+  </div>
+  <div class="note"><b>Frase comodín para cerrar:</b> "Al final, todo el sistema gira alrededor de una idea: la mesa es un estado, el movimiento es la venta, y la caja es donde esa venta se contabiliza."</div>
+</section>
+
+<footer>Guía de estudio generada para el Proyecto CJJ · ¡Éxito en la exposición! 🍽️</footer>
+
+</div>
+<script>
+  // resaltar el enlace activo del menú al hacer scroll
+  const links=[...document.querySelectorAll('nav a')];
+  const secs=links.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  const obs=new IntersectionObserver(es=>{
+    es.forEach(e=>{ if(e.isIntersecting){ links.forEach(l=>l.style.background=''); const a=links.find(l=>l.getAttribute('href')==='#'+e.target.id); if(a)a.style.background='#f1eee6'; }});
+  },{rootMargin:'-20% 0px -70% 0px'});
+  secs.forEach(s=>obs.observe(s));
+</script>
+</body>
+</html>

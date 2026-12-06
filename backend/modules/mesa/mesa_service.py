@@ -432,38 +432,38 @@ class MesaService:
             return
 
         try:
-            administrators_result = await self.db.execute(text("""
+            recipients_result = await self.db.execute(text("""
                 SELECT DISTINCT u.email
                 FROM users u
                 JOIN roles r ON r.id = u.role_id
-                WHERE r.name = 'Administrador'
+                WHERE r.name IN ('Administrador', 'Cajero')
                   AND u.is_active = TRUE
                   AND NULLIF(BTRIM(u.email), '') IS NOT NULL;
             """))
-            administrator_emails = [
+            recipient_emails = [
                 row["email"]
-                for row in administrators_result.mappings().all()
+                for row in recipients_result.mappings().all()
             ]
         except Exception as error:
-            logger.error(f"No se pudieron consultar los correos de administradores para alertas de stock: {error}")
+            logger.error(f"No se pudieron consultar los correos de administradores y cajeros para alertas de stock: {error}")
             return
 
-        if not administrator_emails:
-            logger.warning("No hay administradores activos con correo para recibir alertas de stock.")
+        if not recipient_emails:
+            logger.warning("No hay administradores ni cajeros activos con correo para recibir alertas de stock.")
             return
 
         results = await asyncio.gather(
             *(
                 asyncio.to_thread(enviar_alerta_bajo_stock, email, products)
-                for email in administrator_emails
+                for email in recipient_emails
             ),
             return_exceptions=True,
         )
-        for email, result in zip(administrator_emails, results):
+        for email, result in zip(recipient_emails, results):
             if isinstance(result, Exception):
-                logger.error(f"No se pudo enviar la alerta de bajo stock al administrador {email}: {result}")
+                logger.error(f"No se pudo enviar la alerta de bajo stock a {email}: {result}")
             else:
-                logger.info(f"Alerta de bajo stock enviada al administrador {email}.")
+                logger.info(f"Alerta de bajo stock enviada a {email}.")
 
     async def finalizar_mesa(self, mesa_id: int, data: MesaFinalize) -> dict:
         try:
