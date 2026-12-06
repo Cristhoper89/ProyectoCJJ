@@ -6,6 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.config import settings
 from core.mailer import enviar_alerta_bajo_stock
 from core.logger import logger
 from modules.mesa.mesa_schema import MesaCreate, MesaUpdate, MesaFinalize
@@ -438,8 +439,9 @@ class MesaService:
                 JOIN roles r ON r.id = u.role_id
                 WHERE r.name IN ('Administrador', 'Cajero')
                   AND u.is_active = TRUE
-                  AND NULLIF(BTRIM(u.email), '') IS NOT NULL;
-            """))
+                  AND NULLIF(BTRIM(u.email), '') IS NOT NULL
+                  AND LOWER(BTRIM(u.email)) <> LOWER(:sender_email);
+            """), {"sender_email": settings.GMAIL_USER})
             recipient_emails = [
                 row["email"]
                 for row in recipients_result.mappings().all()

@@ -53,7 +53,7 @@ function isRoleName(role: string): role is RoleName {
     || role === 'Cliente';
 }
 
-export default function HeaderNavbar() {
+export default function HeaderNavbar({ menuOnly = false }: { menuOnly?: boolean }) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [cashExpanded, setCashExpanded] = useState(false);
@@ -145,26 +145,28 @@ export default function HeaderNavbar() {
   };
 
   return (
-    <View style={styles.navbarContainer}>
+    <View style={menuOnly ? styles.menuOnlyContainer : styles.navbarContainer}>
       {/* Botón para abrir el menú */}
       <TouchableOpacity style={styles.menuButton} onPress={() => setIsOpen(true)}>
         <Menu size={26} color="#D8A85B" />
       </TouchableOpacity>
 
-      {/* Logo y Título */}
-      <View style={styles.logoContainer}>
-        <Image
-          source={require('../../assets/images/restaurant-logo.png')}
-          style={styles.brandLogo}
-          resizeMode="contain"
-          accessibilityLabel="Logo de La Cabaña"
-        />
-      </View>
+      {!menuOnly && (
+        <>
+          <View style={styles.logoContainer}>
+            <Image
+              source={require('../../assets/images/restaurant-logo.png')}
+              style={styles.brandLogo}
+              resizeMode="contain"
+              accessibilityLabel="Logo de La Cabaña"
+            />
+          </View>
 
-      {/* Fecha y Hora */}
-      <View style={styles.dateContainer}>
-        <Text style={styles.dateText}>{currentDate}</Text>
-      </View>
+          <View style={styles.dateContainer}>
+            <Text style={styles.dateText}>{currentDate}</Text>
+          </View>
+        </>
+      )}
 
       {/* Menú Desplegable Fullscreen */}
       <Modal visible={isOpen} animationType="fade" transparent={true}>
@@ -215,6 +217,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderBottomWidth: 1,
     borderBottomColor: '#45382E',
+  },
+  menuOnlyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   menuButton: {
     padding: 8,

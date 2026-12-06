@@ -30,9 +30,12 @@ flowchart TD
     S --> T
     T --> U{Acción de cuenta}
     U -- Seguir atendiendo --> P
-    U -- Imprimir --> V[Preparar e imprimir comprobante]
+    U -- Imprimir cuenta --> V[Imprimir el movimiento seleccionado]
     U -- Cancelar --> W[Anular consumos y cerrar mesa]
-    U -- Finalizar cuenta --> X[Guardar descuentos y datos del movimiento; liberar cuenta]
+    U -- Finalizar cuenta --> X[Guardar y liberar la cuenta]
+    X --> Y{Tipo de cuenta}
+    Y -- Mesa --> Z[Imprimir comprobante de la mesa]
+    Y -- Barra --> AA[Imprimir factura unificada de todos sus movimientos]
 ```
 
 ## Lo que se ve en pantalla
@@ -41,6 +44,7 @@ flowchart TD
 - **Tiempo:** se calcula usando `hora_inicio` y la pantalla refresca el reloj cada 30 segundos.
 - **Cuenta de mesa:** usa el `id_mov` asociado directamente a la mesa.
 - **Cuenta de barra:** presenta sus movimientos en tarjetas. Al seleccionar una, los productos, propina, domicilio y total pertenecen a ese movimiento. **Nuevo** crea otro movimiento para la barra.
+- La propina automática configurada no se aplica a los movimientos de barra; allí se puede conservar o ingresar una propina manual.
 
 ## Registro de productos
 
@@ -51,9 +55,9 @@ flowchart TD
 
 ## Acciones de la cuenta
 
-- **Imprimir:** genera el comprobante con productos y totales.
+- **Imprimir cuenta:** genera el comprobante individual de la mesa o del movimiento seleccionado en barra.
 - **Cancelar:** pide confirmación, anula los consumos y cierra la mesa o barra.
-- **Finalizar cuenta:** persiste los descuentos; en barra actualiza el movimiento seleccionado. Después envía la cuenta al backend para liberar la mesa o barra y vuelve a cargar los datos.
+- **Finalizar cuenta:** persiste los datos del movimiento y libera la cuenta; en barra incluye todos sus movimientos e imprime una factura unificada.
 
 ## Endpoints principales
 
@@ -65,5 +69,4 @@ flowchart TD
 | Activar una mesa o barra | `PATCH /mesas/{id}/estado?new_state=true` |
 | Crear movimiento de barra | `POST /movimientos/` |
 | Crear, editar o eliminar consumo | `POST /mesasC/`, `PUT /mesasC/{id}`, `DELETE /mesasC/{id}` |
-| Actualizar movimiento seleccionado | `PUT /movimientos/{id}` |
 | Finalizar o cerrar cuenta | `POST /mesas/{id}/finalizar`, `PATCH /mesas/{id}/cerrar` |

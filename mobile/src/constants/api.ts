@@ -1,8 +1,23 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export const API_URL = (
-  process.env.EXPO_PUBLIC_API_URL ?? 'https://serviciocontigo.io/api'
-).replace(/\/+$/, '');
+function normalizeApiUrl(value: string) {
+  const normalized = value.replace(/\/+$/, '');
+
+  try {
+    const url = new URL(normalized);
+    if (url.hostname === 'serviciocontigo.io' && (url.pathname === '' || url.pathname === '/')) {
+      return `${normalized}/api`;
+    }
+  } catch {
+    // React Native can also receive relative or non-standard build-time URLs.
+  }
+
+  return normalized;
+}
+
+export const API_URL = normalizeApiUrl(
+  process.env.EXPO_PUBLIC_API_URL ?? 'https://serviciocontigo.io/api/prueba/',
+);
 const SESSION_KEY = '@la_cabana_session';
 const SESSION_DURATION = 60 * 60 * 1000;
 export const CONNECTION_ERROR_MESSAGE = 'No fue posible conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.';
@@ -64,6 +79,17 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   let body: any = null;
 
   if (rawText) {
+    const trimmedText = rawText.trim();
+    const looksLikeHtml = /^<(?:!doctype|html)\b/i.test(trimmedText);
+
+    if (looksLikeHtml) {
+      throw new Error(
+        response.status >= 500
+          ? SERVER_ERROR_MESSAGE
+          : 'La ruta del servicio no está disponible. Actualiza la aplicación o verifica la configuración de conexión.',
+      );
+    }
+
     try {
       body = JSON.parse(rawText);
     } catch {

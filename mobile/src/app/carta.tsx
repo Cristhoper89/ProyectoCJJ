@@ -18,6 +18,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { apiRequest, restoreAccessToken } from '../constants/api';
+import HeaderNavbar from '../components/HeaderNavbar';
 
 type CartaIngrediente = { id: number; nombre: string };
 type CartaOpcion = { id: number; nombre: string };
@@ -351,9 +352,13 @@ export default function CartaScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
       <View style={styles.header}>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <ArrowLeft size={21} color="#D8A85B" />
-        </Pressable>
+        {sessionReady && isAuthenticated ? (
+          <HeaderNavbar menuOnly />
+        ) : (
+          <Pressable style={styles.backButton} onPress={() => router.back()}>
+            <ArrowLeft size={21} color="#D8A85B" />
+          </Pressable>
+        )}
         <View style={styles.brand}>
           <Text style={styles.brandEyebrow}>LA CABAÑA</Text>
           <Text style={styles.brandTitle}>Nuestra carta</Text>
