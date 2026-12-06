@@ -42,7 +42,16 @@
                 <label for="fechaHasta">Hasta
                     <input id="fechaHasta" type="date">
                 </label>
-                <button class="btn-primary" id="btnFiltrarFechas" type="button">Filtrar fechas</button>
+                <label for="filtroMetodoPago">Método de pago
+                    <select id="filtroMetodoPago">
+                        <option value="">Todos</option>
+                        <option value="Efectivo">Efectivo</option>
+                        <option value="Transferencia">Transferencia</option>
+                        <option value="Tarjeta">Tarjeta</option>
+                        <option value="Mixto">Mixto</option>
+                    </select>
+                </label>
+                <button class="btn-primary" id="btnFiltrarFechas" type="button">Aplicar filtros</button>
             </section>
 
             <section class="mov-summary" aria-label="Resumen del periodo">

@@ -40,6 +40,7 @@ const metodoPagoError = document.getElementById("metodoPagoError");
 const guardarMetodoPago = document.getElementById("guardarMetodoPago");
 const inputFechaDesde = document.getElementById("fechaDesde");
 const inputFechaHasta = document.getElementById("fechaHasta");
+const filtroMetodoPago = document.getElementById("filtroMetodoPago");
 const paginacion = document.getElementById("movPagination");
 const informacionPagina = document.getElementById("movPageInfo");
 const botonPaginaAnterior = document.getElementById("movPagePrevious");
@@ -136,13 +137,16 @@ function aplicarRango(rangoActivo) {
 	inputFechaHasta.value = fechaParaInput(hoy);
 }
 
-function urlHistorial(endpoint, pagina) {
+function urlHistorial(endpoint, pagina, incluirMetodoPago = false) {
 	const parametros = new URLSearchParams({
 		page: String(pagina),
 		page_size: String(tamanoPagina)
 	});
 	if (inputFechaDesde.value) parametros.set("fecha_desde", inputFechaDesde.value);
 	if (inputFechaHasta.value) parametros.set("fecha_hasta", inputFechaHasta.value);
+	if (incluirMetodoPago && filtroMetodoPago.value) {
+		parametros.set("metodo", filtroMetodoPago.value);
+	}
 	return `${endpoint}?${parametros.toString()}`;
 }
 
@@ -430,7 +434,7 @@ async function cargarDatos() {
 
 	const [historial, catalogos] = await Promise.all([
 		Promise.allSettled([
-			apiMovimientos(urlHistorial("/movimientos/historial", paginaVentas)),
+			apiMovimientos(urlHistorial("/movimientos/historial", paginaVentas, true)),
 			apiMovimientos(urlHistorial("/gastos/historial", paginaGastos))
 		]),
 		catalogosCargados

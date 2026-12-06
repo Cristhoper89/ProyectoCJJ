@@ -13,6 +13,7 @@ from modules.movimientos.movimientos_schema import (
     MovimientoResponse,
     MovimientoUpdate,
 )
+from modules.metodos_pagos.metodo_pago_schema import MetodoPagoMovimientoEnum
 from modules.movimientos.movimientos_service import MovimientoService
 
 router = APIRouter(prefix="/movimientos", tags=["movimientos"])
@@ -21,6 +22,7 @@ router = APIRouter(prefix="/movimientos", tags=["movimientos"])
 async def read_movimientos_historial(
     fecha_desde: date | None = None,
     fecha_hasta: date | None = None,
+    metodo: MetodoPagoMovimientoEnum | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
@@ -31,7 +33,13 @@ async def read_movimientos_historial(
     if fecha_desde is not None and fecha_hasta is not None and fecha_desde > fecha_hasta:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="La fecha inicial no puede ser posterior a la final.")
     service = MovimientoService(db)
-    return await service.get_movimientos_paginados(fecha_desde, fecha_hasta, page, page_size)
+    return await service.get_movimientos_paginados(
+        fecha_desde,
+        fecha_hasta,
+        metodo.value if metodo else None,
+        page,
+        page_size,
+    )
 
 @router.get("/", response_model=list[MovimientoResponse], status_code=status.HTTP_200_OK)
 async def read_movimientos(

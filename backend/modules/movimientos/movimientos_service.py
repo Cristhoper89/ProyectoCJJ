@@ -29,6 +29,7 @@ class MovimientoService:
         self,
         fecha_desde: date | None,
         fecha_hasta: date | None,
+        metodo: str | None,
         page: int,
         page_size: int,
     ) -> dict:
@@ -46,6 +47,22 @@ class MovimientoService:
                    AT TIME ZONE 'America/Bogota')"""
             )
             filter_params["fecha_hasta"] = fecha_hasta
+        if metodo is not None:
+            conditions.append(
+                """(
+                    m.metodo = :metodo
+                    OR (
+                        :metodo <> 'Mixto'
+                        AND EXISTS (
+                            SELECT 1
+                            FROM public.metodos_pagos mp
+                            WHERE mp.movimiento_id = m.id
+                              AND mp.metodo = :metodo
+                        )
+                    )
+                )"""
+            )
+            filter_params["metodo"] = metodo
         where_clause = " AND ".join(conditions)
 
         summary_result = await self.db.execute(

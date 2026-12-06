@@ -6,7 +6,7 @@ body{overflow:auto}
 .mov-actions{display:flex;align-items:center;gap:14px}
 .mov-date-filter{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin:-12px 0 24px;padding:14px 16px;border:1px solid var(--color-border);border-radius:var(--radius-card);background:var(--color-card)}
 .mov-date-filter label,.mov-pagination label{display:flex;align-items:center;gap:8px;color:var(--color-text-secondary);font-size:12px}
-.mov-date-filter input,.mov-pagination select{padding:9px 10px;border:1px solid var(--color-border);border-radius:7px;background:var(--color-input);color:var(--color-text);font:inherit}
+.mov-date-filter input,.mov-date-filter select,.mov-pagination select{padding:9px 10px;border:1px solid var(--color-border);border-radius:7px;background:var(--color-input);color:var(--color-text);font:inherit}
 .mov-pagination{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-top:18px;padding:14px 16px;border:1px solid var(--color-border);border-radius:var(--radius-card);background:var(--color-card);color:var(--color-text-secondary);font-size:12px}
 .mov-pagination[hidden]{display:none}
 .mov-page-buttons{display:flex;gap:8px}
