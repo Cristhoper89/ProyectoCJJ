@@ -50,14 +50,14 @@ class MovimientoService:
         if metodo is not None:
             conditions.append(
                 """(
-                    m.metodo = :metodo
+                    m.metodo = CAST(:metodo AS public.tipo_pago)
                     OR (
                         :metodo <> 'Mixto'
                         AND EXISTS (
                             SELECT 1
                             FROM public.metodos_pagos mp
                             WHERE mp.movimiento_id = m.id
-                              AND mp.metodo = :metodo
+                              AND mp.metodo::text = CAST(:metodo AS text)
                         )
                     )
                 )"""
