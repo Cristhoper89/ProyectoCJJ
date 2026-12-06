@@ -15,8 +15,14 @@ GMAIL_USER = settings.GMAIL_USER
 GMAIL_PASS = settings.GMAIL_PASS
 
 # Logo real del software (se incrusta en el correo como imagen adjunta)
+# Primero se busca dentro del backend (funciona también en Docker);
+# si no está, se usa el logo del frontend.
 LOGO_CID = "logo-lacabana"
-LOGO_RUTA = Path(__file__).resolve().parents[2] / "frontend" / "static" / "img" / "logo.png"
+_RUTAS_LOGO = (
+    Path(__file__).resolve().parent / "assets" / "logo.png",
+    Path(__file__).resolve().parents[2] / "frontend" / "static" / "img" / "logo.png",
+)
+LOGO_RUTA = next((ruta for ruta in _RUTAS_LOGO if ruta.is_file()), _RUTAS_LOGO[0])
 
 
 # Logo del encabezado: usa la imagen real; si no existe, deja el monograma LC
