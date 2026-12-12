@@ -199,14 +199,6 @@ export default function HeaderNavbar({ menuOnly = false }: { menuOnly?: boolean 
               contentContainerStyle={styles.listContainer}
             />
           )}
-          <View style={styles.legalLinks}>
-            <TouchableOpacity onPress={() => { setIsOpen(false); router.push('/politica-privacidad' as any); }}>
-              <Text style={styles.legalLinkText}>Política de privacidad</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => { setIsOpen(false); router.push('/politica-cookies' as any); }}>
-              <Text style={styles.legalLinkText}>Política de cookies</Text>
-            </TouchableOpacity>
-          </View>
           <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
             <Text style={styles.logoutText}>Cerrar sesión</Text>
           </TouchableOpacity>
@@ -365,17 +357,5 @@ const styles = StyleSheet.create({
     color: '#E7A28C',
     fontSize: 16,
     fontWeight: '700',
-  },
-  legalLinks: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 20,
-    paddingHorizontal: 20,
-    paddingTop: 14,
-  },
-  legalLinkText: {
-    color: '#D8A85B',
-    fontSize: 13,
-    textDecorationLine: 'underline',
   },
 });

@@ -136,15 +136,6 @@ export default function CrearCuentaScreen() {
           <Text style={styles.subtitle}>
             Regístrate como cliente para realizar pedidos desde la app.
           </Text>
-          <View style={styles.legalLinks}>
-            <TouchableOpacity onPress={() => router.push('/politica-privacidad' as any)}>
-              <Text style={styles.legalLinkText}>Política de privacidad</Text>
-            </TouchableOpacity>
-            <Text style={styles.legalSeparator}>·</Text>
-            <TouchableOpacity onPress={() => router.push('/politica-cookies' as any)}>
-              <Text style={styles.legalLinkText}>Política de cookies</Text>
-            </TouchableOpacity>
-          </View>
 
           {message.text ? (
             <View style={[
@@ -200,6 +191,15 @@ export default function CrearCuentaScreen() {
               <Text style={styles.backButtonText}>Volver al inicio de sesión</Text>
             </TouchableOpacity>
           ) : null}
+          <View style={styles.legalLinks}>
+            <TouchableOpacity onPress={() => router.push('/politica-privacidad' as any)}>
+              <Text style={styles.legalLinkText}>Política de privacidad</Text>
+            </TouchableOpacity>
+            <Text style={styles.legalSeparator}>·</Text>
+            <TouchableOpacity onPress={() => router.push('/politica-cookies' as any)}>
+              <Text style={styles.legalLinkText}>Política de cookies</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
