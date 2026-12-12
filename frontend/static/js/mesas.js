@@ -113,6 +113,7 @@ let accionConfirmar = null;
 let configProducto = null;
 let configCantidad = 0;
 let configLineaId = null;
+let configDescuento = 0;
 let configIngredientes = {};
 let configGrupos = [];
 let configOpciones = {};
@@ -217,6 +218,10 @@ function nombreMesa(mesa) {
     return mesa.nombre || (esBarra(mesa) ? "Barra" : `Mesa ${mesa.id}`);
 }
 
+function compararNombres(a, b) {
+    return String(a || "").localeCompare(String(b || ""), "es", { sensitivity: "base", numeric: true });
+}
+
 function filtroMesas() {
     return buscarMesa.value.trim().toLowerCase();
 }
@@ -297,7 +302,11 @@ function lineasDeMovimiento(idMov) {
     if (!idMov) { return []; }
     return consumos
         .filter(consumo => consumo.id_mov === idMov)
-        .sort((a, b) => a.id - b.id);
+        .sort((a, b) => {
+            const nombreA = productos.find(producto => producto.id === a.id_producto)?.nombre || `Producto ${a.id_producto}`;
+            const nombreB = productos.find(producto => producto.id === b.id_producto)?.nombre || `Producto ${b.id_producto}`;
+            return compararNombres(nombreA, nombreB) || a.id - b.id;
+        });
 }
 
 function lineasMesaActual() {
@@ -611,12 +620,14 @@ async function ejecutarCarga(soloEstado) {
 function mostrarMesas(filtro = "") {
     mesasTable.innerHTML = "";
 
-    const lista = filtro
+    const lista = (filtro
         ? mesas.filter(mesa => {
             const texto = nombreMesa(mesa) + " " + (esBarra(mesa) ? "barra" : "mesa");
             return texto.toLowerCase().includes(filtro);
         })
-        : mesas;
+        : mesas)
+        .slice()
+        .sort((a, b) => compararNombres(nombreMesa(a), nombreMesa(b)) || a.id - b.id);
 
     if (lista.length === 0) {
         mesasTable.innerHTML = `
@@ -777,7 +788,9 @@ function categoriasConProductos() {
 function renderChips() {
     categoriasChips.innerHTML = "";
 
-    const cats = categoriasConProductos();
+    const cats = categoriasConProductos()
+        .slice()
+        .sort((a, b) => compararNombres(a.nombre, b.nombre) || a.id - b.id);
 
     if (cats.length === 0) {
         categoriasChips.innerHTML = `
@@ -817,9 +830,11 @@ function renderChips() {
 function renderProductos() {
     productosGrid.innerHTML = "";
 
-    const lista = categoriaSeleccionada === null
+    const lista = (categoriaSeleccionada === null
         ? productosActivos()
-        : productosActivos().filter(producto => producto.id_categoria === categoriaSeleccionada);
+        : productosActivos().filter(producto => producto.id_categoria === categoriaSeleccionada))
+        .slice()
+        .sort((a, b) => compararNombres(a.nombre, b.nombre) || a.id - b.id);
 
     if (lista.length === 0) {
         productosGrid.innerHTML = `
@@ -1001,7 +1016,7 @@ function renderLineas() {
     lineas.forEach(linea => {
         const producto = productos.find(item => item.id === linea.id_producto);
         const porcentaje = porcentajeLinea(linea);
-        const configurable = !!producto && !!producto.preparacion;
+        const configurable = !!producto && (!!producto.preparacion || !!producto.tiene_grupos_opciones || !!linea.notas);
 
         const fila = document.createElement("div");
         fila.className = "pedido-linea";
@@ -1193,6 +1208,45 @@ async function registrarProducto(producto, cantidad, configuracion = null, linea
 
             consumos = await api("/mesasC/");
             cerrarConfigModal();
+            if (!lineaObjetivoId) { descuentoProducto.value = ""; }
+            refrescarResumen();
+            mostrarMesas(filtroMesas());
+            actualizarTiempos();
+            return;
+        }
+
+        const gruposConfigurados = (configuracion?.grupos || [])
+            .some(grupo => (grupo.opciones || []).length > 0);
+        if (gruposConfigurados && !lineaObjetivoId) {
+            const lineasDescuento = todasExistentes.filter(linea => (
+                Math.round((Number(linea.descuento) || 0) * 100) === Math.round(descuentoPorUnidad * 100)
+            ));
+            const cantidadActual = lineasDescuento.reduce((suma, linea) => suma + (Number(linea.cantidad) || 0), 0);
+            const cantidadAgregar = nuevaCantidad - cantidadActual;
+            if (cantidadAgregar > 0) {
+                const mismaConfiguracion = lineasDescuento.find(linea => (linea.notas || "") === (notas || ""));
+                if (mismaConfiguracion) {
+                    const nuevaCantidadLinea = (Number(mismaConfiguracion.cantidad) || 0) + cantidadAgregar;
+                    await api(`/mesasC/${mismaConfiguracion.id}`, "PUT", {
+                        cantidad: nuevaCantidadLinea,
+                        subtotal: Number(producto.precio || 0) * nuevaCantidadLinea,
+                        notas: notas || null
+                    });
+                } else {
+                    const nuevo = await api("/mesasC/", "POST", {
+                        id_producto: producto.id,
+                        id_mov: idMov,
+                        cantidad: cantidadAgregar,
+                        descuento: descuentoPorUnidad,
+                        notas: notas || null,
+                        ingredientes: accionesDeIngredientes(producto, configuracion)
+                    });
+                    consumos = [...consumos, nuevo];
+                }
+            }
+            consumos = await api("/mesasC/");
+            cerrarConfigModal();
+            descuentoProducto.value = "";
             refrescarResumen();
             mostrarMesas(filtroMesas());
             actualizarTiempos();
@@ -1266,6 +1320,20 @@ async function agregarProducto(producto) {
     const cantidadActual = producto.preparacion
         ? lineasProducto.reduce((suma, linea) => suma + (Number(linea.cantidad) || 0), 0)
         : lineasMismoDescuento.reduce((suma, linea) => suma + (Number(linea.cantidad) || 0), 0);
+    try {
+        const grupos = await api(`/productos/${producto.id}/grupos-opciones/`);
+        const relaciones = productoIngredientes.filter(relacion => relacion.id_producto === producto.id);
+        const tieneIngredientesConfigurables = !!producto.preparacion && relaciones.length > 0;
+        const tieneOpcionesConfigurables = (Array.isArray(grupos) ? grupos : [])
+            .some(grupo => Array.isArray(grupo.opciones) && grupo.opciones.length > 0);
+        if (tieneIngredientesConfigurables || tieneOpcionesConfigurables) {
+            await abrirConfigProducto(producto, cantidadActual + 1, null, grupos, descuentoPorUnidad);
+            return;
+        }
+    } catch (error) {
+        manejarError(error, "No se pudo cargar la configuración del producto.");
+        return;
+    }
     await registrarProducto(producto, cantidadActual + 1, null, null, descuentoPorUnidad);
     descuentoProducto.value = "";
     refrescarResumen();
@@ -1303,7 +1371,11 @@ function renderConfigCuerpo() {
             <div>
                 <h3 class="config-seccion-titulo">Ingredientes principales</h3>
                 <div class="config-lista">
-                    ${relaciones.map(relacion => {
+                    ${relaciones.slice().sort((a, b) => {
+                        const nombreA = ingredientes.find(item => item.id === a.id_ingrediente)?.nombre || "";
+                        const nombreB = ingredientes.find(item => item.id === b.id_ingrediente)?.nombre || "";
+                        return compararNombres(nombreA, nombreB);
+                    }).map(relacion => {
                         const ingrediente = ingredientes.find(item => item.id === relacion.id_ingrediente);
                         if (!ingrediente) { return ""; }
                         const marcado = configIngredientes[ingrediente.id] !== false;
@@ -1319,12 +1391,12 @@ function renderConfigCuerpo() {
         `);
     }
 
-    configGrupos.forEach(grupo => {
+    configGrupos.slice().sort((a, b) => compararNombres(a.nombre, b.nombre)).forEach(grupo => {
         partes.push(`
             <div>
-                <h3 class="config-seccion-titulo">Seleccionar ${esc(grupo.nombre)}</h3>
+                <h3 class="config-seccion-titulo">Selecciona ${esc(grupo.nombre)} (obligatorio)</h3>
                 <div class="config-lista">
-                    ${(grupo.opciones || []).map(opcion => {
+                    ${(grupo.opciones || []).slice().sort((a, b) => compararNombres(a.nombre, b.nombre)).map(opcion => {
                         const marcado = configOpciones[grupo.id] === opcion.id;
                         return `
                             <button type="button" class="config-item${marcado ? " seleccionado" : ""}" data-grupo="${grupo.id}" data-opcion="${opcion.id}">
@@ -1333,6 +1405,7 @@ function renderConfigCuerpo() {
                             </button>
                         `;
                     }).join("")}
+                    ${!(grupo.opciones || []).length ? '<span class="loading-chip">Este grupo no tiene opciones activas.</span>' : ""}
                 </div>
             </div>
         `);
@@ -1345,31 +1418,31 @@ function renderConfigCuerpo() {
     configCuerpo.innerHTML = partes.join("");
 }
 
-async function abrirConfigModal(linea) {
-    const producto = productos.find(item => item.id === linea.id_producto);
-    if (!producto) { return; }
-
+async function abrirConfigProducto(producto, cantidad, linea = null, gruposCargados = null, descuento = 0) {
     try {
         const [grupos, modificaciones] = await Promise.all([
-            api(`/productos/${producto.id}/grupos-opciones/`),
-            api("/mesa-consumo-ingredientes/")
+            gruposCargados ? Promise.resolve(gruposCargados) : api(`/productos/${producto.id}/grupos-opciones/`),
+            linea ? api("/mesa-consumo-ingredientes/") : Promise.resolve([])
         ]);
 
         configProducto = producto;
-        configCantidad = Number(linea.cantidad) || 0;
-        configLineaId = linea.id;
+        configCantidad = Number(cantidad) || 0;
+        configLineaId = linea?.id || null;
+        configDescuento = descuento;
         configGrupos = Array.isArray(grupos) ? grupos : [];
         configIngredientes = Object.fromEntries(
             productoIngredientes
                 .filter(relacion => relacion.id_producto === producto.id)
                 .map(relacion => [relacion.id_ingrediente, true])
         );
-        modificaciones
-            .filter(item => item.id_mesa_consumo === linea.id)
-            .forEach(item => {
-                configIngredientes[item.id_ingrediente] = item.accion !== "quitar";
-            });
-        configOpciones = opcionesDesdeNotas(linea.notas);
+        if (linea) {
+            modificaciones
+                .filter(item => item.id_mesa_consumo === linea.id)
+                .forEach(item => {
+                    configIngredientes[item.id_ingrediente] = item.accion !== "quitar";
+                });
+        }
+        configOpciones = opcionesDesdeNotas(linea?.notas);
 
         configTitulo.textContent = `Configurar: ${producto.nombre}`;
         renderConfigCuerpo();
@@ -1379,10 +1452,17 @@ async function abrirConfigModal(linea) {
     }
 }
 
+async function abrirConfigModal(linea) {
+    const producto = productos.find(item => item.id === linea.id_producto);
+    if (!producto) { return; }
+    await abrirConfigProducto(producto, Number(linea.cantidad) || 0, linea);
+}
+
 function cerrarConfigModal() {
     if (configModal) { configModal.classList.remove("active"); }
     configProducto = null;
     configLineaId = null;
+    configDescuento = 0;
     configGrupos = [];
     configOpciones = {};
 }
@@ -1407,6 +1487,13 @@ configCuerpo.addEventListener("click", event => {
 
 btnGuardarConfig.addEventListener("click", async () => {
     if (!configProducto) { return; }
+    const grupoPendiente = configGrupos.find(grupo => (
+        (grupo.opciones || []).length > 0 && !configOpciones[grupo.id]
+    ));
+    if (grupoPendiente) {
+        mostrarAviso("Falta seleccionar una opción", `Selecciona una opción para ${grupoPendiente.nombre}.`);
+        return;
+    }
     const producto = configProducto;
     const cantidad = configCantidad;
     const configuracion = {
@@ -1414,7 +1501,7 @@ btnGuardarConfig.addEventListener("click", async () => {
         grupos: configGrupos,
         opciones: configOpciones
     };
-    await registrarProducto(producto, cantidad, configuracion, configLineaId);
+    await registrarProducto(producto, cantidad, configuracion, configLineaId, configDescuento);
 });
 
 cerrarConfig.addEventListener("click", cerrarConfigModal);

@@ -66,6 +66,7 @@ class ProductoResponse(ProductoBase):
     id: int
     cantidad: Optional[int] = None
     imagen_url: Optional[str] = None
+    tiene_grupos_opciones: bool = False
 
     model_config = ConfigDict(
         from_attributes=True

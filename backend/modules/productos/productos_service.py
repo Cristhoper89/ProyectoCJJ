@@ -72,6 +72,13 @@ class ProductoService:
                 p.id_categoria,
                 p.preparacion,
                 p.estado,
+                EXISTS (
+                    SELECT 1
+                    FROM producto_grupo_opcion pgo
+                    JOIN grupo_opcion go ON go.id = pgo.id_grupo_opcion
+                    JOIN opcion o ON o.id_grupo_opcion = go.id AND o.estado = TRUE
+                    WHERE pgo.id_producto = p.id AND go.estado = TRUE
+                ) AS tiene_grupos_opciones,
                 (
                     SELECT pi.url
                     FROM producto_imagenes pi

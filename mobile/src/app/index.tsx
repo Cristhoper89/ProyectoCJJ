@@ -241,6 +241,15 @@ export default function LoginScreen() {
               <Text style={styles.linkText}>¿Cuenta bloqueada?</Text>
             </TouchableOpacity>
           </View>
+          <View style={styles.legalLinks}>
+            <TouchableOpacity onPress={() => router.push('/politica-privacidad' as any)}>
+              <Text style={styles.legalLinkText}>Política de privacidad</Text>
+            </TouchableOpacity>
+            <Text style={styles.legalSeparator}>·</Text>
+            <TouchableOpacity onPress={() => router.push('/politica-cookies' as any)}>
+              <Text style={styles.legalLinkText}>Política de cookies</Text>
+            </TouchableOpacity>
+          </View>
 
         </View>
       </ScrollView>
@@ -406,5 +415,20 @@ const styles = StyleSheet.create({
   linkText: {
     color: '#D8A85B',
     fontSize: 13,
+  },
+  legalLinks: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 18,
+  },
+  legalLinkText: {
+    color: '#B8A99A',
+    fontSize: 12,
+    textDecorationLine: 'underline',
+  },
+  legalSeparator: {
+    color: '#998C80',
   },
 });

@@ -148,13 +148,31 @@ class OpcionesService:
 
     async def list_product_groups(self, product_id: int) -> list[dict]:
         result = await self.db.execute(text("""
-            SELECT go.id, go.nombre, go.estado
+            SELECT go.id AS group_id, go.nombre AS group_nombre, go.estado AS group_estado,
+                   o.id AS option_id, o.id_grupo_opcion, o.nombre AS option_nombre,
+                   o.estado AS option_estado
             FROM producto_grupo_opcion pgo
             JOIN grupo_opcion go ON go.id = pgo.id_grupo_opcion
+            LEFT JOIN opcion o ON o.id_grupo_opcion = go.id AND o.estado = TRUE
             WHERE pgo.id_producto = :id_producto AND go.estado = TRUE
-            ORDER BY go.id ASC;
+            ORDER BY go.nombre ASC, o.nombre ASC;
         """), {"id_producto": product_id})
-        return [dict(row) for row in result.mappings().all()]
+        groups: dict[int, dict] = {}
+        for row in result.mappings().all():
+            group = groups.setdefault(row["group_id"], {
+                "id": row["group_id"],
+                "nombre": row["group_nombre"],
+                "estado": row["group_estado"],
+                "opciones": [],
+            })
+            if row["option_id"] is not None:
+                group["opciones"].append({
+                    "id": row["option_id"],
+                    "id_grupo_opcion": row["id_grupo_opcion"],
+                    "nombre": row["option_nombre"],
+                    "estado": row["option_estado"],
+                })
+        return list(groups.values())
 
     async def assign_group(self, data: ProductoGrupoOpcionCreate) -> dict:
         return await self._write(

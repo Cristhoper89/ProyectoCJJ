@@ -8,7 +8,7 @@ import { API_URL, apiRequest, getAccessToken } from '../constants/api';
 
 type Mesa = { id: number; nombre?: string | null; estado?: boolean; tipo?: 'barra' | 'mesa' | null; hora_inicio?: string | null; id_mov?: number | null };
 type Categoria = { id: number; nombre: string; estado?: boolean };
-type Producto = { id: number; nombre?: string; descripcion?: string; precio?: number; id_categoria?: number; preparacion?: boolean; estado?: boolean };
+type Producto = { id: number; nombre?: string; descripcion?: string; precio?: number; id_categoria?: number; preparacion?: boolean; tiene_grupos_opciones?: boolean; estado?: boolean };
 type Ingredient = { id: number; nombre: string; estado?: boolean };
 type ProductIngredient = { id: number; id_producto: number; id_ingrediente: number };
 type Option = { id: number; id_grupo_opcion: number; nombre: string };
@@ -20,6 +20,7 @@ type Configuracion = { propina: boolean; valor_propina: number; alerta_bajo_stoc
 
 const money = (value: number) => `$${Math.round(value).toLocaleString('es-CO')}`;
 const round2 = (value: number) => Math.round((Number(value) || 0) * 100) / 100;
+const nameCollator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
 const formatMovementDate = (value?: string | null) => {
   if (!value) return 'Sin hora';
   const date = new Date(value);
@@ -181,7 +182,11 @@ export default function MesaScreen() {
       ...consumo,
       descuento: precio > 0 ? Math.min(100, Math.max(0, descuento / precio * 100)) : 0,
     };
-  }), [mesaConsumos]);
+  }).sort((first, second) => {
+    const firstName = productos.find((product) => product.id === first.id_producto)?.nombre || `Producto ${first.id_producto}`;
+    const secondName = productos.find((product) => product.id === second.id_producto)?.nombre || `Producto ${second.id_producto}`;
+    return nameCollator.compare(firstName, secondName) || first.id - second.id;
+  }), [mesaConsumos, productos]);
   const subtotal = lineas.reduce((sum, line) => sum + (Number(line.subtotal) || 0), 0);
   const total = subtotal + propina + Math.max(0, Number(domicilio) || 0);
   const tipPercent = Number(configuracion?.valor_propina) || 0;
@@ -276,7 +281,9 @@ export default function MesaScreen() {
       const ingredientIds = productoIngredientes
         .filter((relation) => relation.id_producto === product.id)
         .map((relation) => relation.id_ingrediente);
-      if (!product.preparacion) {
+      const hasIngredients = product.preparacion && ingredientIds.length > 0;
+      const hasOptions = groups.some((group) => group.opciones.length > 0);
+      if (!hasIngredients && !hasOptions) {
         await addProduct(product, quantity);
         return;
       }
@@ -329,6 +336,7 @@ export default function MesaScreen() {
         })
         .filter(Boolean)
         .join('; ');
+      const configuredOptionGroups = (selectedGroups || []).some((group) => group.opciones.length > 0);
       const defaultIngredients = product.preparacion
         ? Object.fromEntries(productoIngredientes
             .filter((relation) => relation.id_producto === product.id)
@@ -398,6 +406,35 @@ export default function MesaScreen() {
               quantityToRemove = 0;
             }
           }
+        }
+      } else if (configuredOptionGroups && quantity > currentQuantity) {
+        const quantityToAdd = quantity - currentQuantity;
+        const matchingLine = existingLines.find((line) => (
+          Math.round((Number(line.descuento) || 0) * 100) === Math.round(discountPerUnit * 100)
+          && (line.notas || '') === optionNotes
+        ));
+        if (matchingLine) {
+          const nextQuantity = (Number(matchingLine.cantidad) || 0) + quantityToAdd;
+          await apiRequest(`/mesasC/${matchingLine.id}`, {
+            method: 'PUT',
+            body: JSON.stringify({
+              cantidad: nextQuantity,
+              subtotal: Number(product.precio || 0) * nextQuantity,
+              notas: optionNotes || null,
+            }),
+          });
+        } else {
+          await apiRequest('/mesasC/', {
+            method: 'POST',
+            body: JSON.stringify({
+              id_producto: product.id,
+              id_mov: movementId,
+              cantidad: quantityToAdd,
+              descuento: discountPerUnit,
+              notas: optionNotes || null,
+              ingredientes: ingredientActions,
+            }),
+          });
         }
       } else if (quantity > currentQuantity) {
         const quantityToAdd = quantity - currentQuantity;
@@ -641,7 +678,11 @@ export default function MesaScreen() {
   return <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
     <HeaderNavbar />
     {loading ? <ActivityIndicator color="#F0B35A" style={styles.loader} /> : error ? <View style={styles.empty}><Text style={styles.error}>{error}</Text><TouchableOpacity style={styles.retry} onPress={loadData}><Text style={styles.retryText}>Reintentar</Text></TouchableOpacity></View> : <FlatList
-      data={mesas}
+      data={[...mesas].sort((first, second) => {
+        const firstName = first.nombre || (first.tipo === 'barra' ? 'Barra' : `Mesa ${first.id}`);
+        const secondName = second.nombre || (second.tipo === 'barra' ? 'Barra' : `Mesa ${second.id}`);
+        return nameCollator.compare(firstName, secondName) || first.id - second.id;
+      })}
       keyExtractor={(mesa) => String(mesa.id)}
       contentContainerStyle={styles.grid}
       renderItem={({ item }) => renderMesaCard(item)}
@@ -680,9 +721,11 @@ export default function MesaScreen() {
         {selectedCategory ? <View>
           <Pressable style={styles.backButton} onPress={() => setSelectedCategory(null)}><ChevronLeft color="#F0B35A" size={18} /><Text style={styles.backText}>Categorías</Text></Pressable>
           <Text style={styles.sectionTitle}>{selectedCategory.nombre}</Text>
-          {productos.filter((product) => product.id_categoria === selectedCategory.id).map((product) => {
+          {productos.filter((product) => product.id_categoria === selectedCategory.id).slice().sort((first, second) => (
+            nameCollator.compare(first.nombre || '', second.nombre || '') || first.id - second.id
+          )).map((product) => {
             const quantity = productQuantities[product.id] ?? getProductQuantityInMesa(product.id);
-            const showCustomization = Boolean(product.preparacion && productoIngredientes.some((relation) => relation.id_producto === product.id));
+            const showCustomization = Boolean((product.preparacion && productoIngredientes.some((relation) => relation.id_producto === product.id)) || product.tiene_grupos_opciones);
             return <View key={product.id} style={styles.productRow}>
               <View style={styles.productInfo}>
                 <Text style={styles.productName}>{product.nombre}</Text>
@@ -696,7 +739,7 @@ export default function MesaScreen() {
                   <Text style={styles.quantityText}>{quantity}</Text>
                   <TouchableOpacity style={styles.quantityButton} onPress={() => setProductQuantities((current) => ({ ...current, [product.id]: (current[product.id] ?? quantity) + 1 }))} disabled={saving}><Plus size={16} color="#F5EBDD" /></TouchableOpacity>
                 </View>
-                <TouchableOpacity style={styles.addProductButton} onPress={() => addProduct(product, quantity)} disabled={saving}><Text style={styles.addProductText}>Guardar</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.addProductButton} onPress={() => prepareProduct(product, quantity)} disabled={saving}><Text style={styles.addProductText}>Guardar</Text></TouchableOpacity>
               </View>
             </View>;
           })}
@@ -718,7 +761,7 @@ export default function MesaScreen() {
         </View> : <View>
           <Text style={styles.sectionTitle}>Agregar productos</Text>
           <View style={styles.categoryGrid}>
-            {categorias.map((category) => <TouchableOpacity key={category.id} style={styles.categoryButton} onPress={() => setSelectedCategory(category)}><Text style={styles.categoryText}>{category.nombre}</Text></TouchableOpacity>)}
+            {[...categorias].sort((first, second) => nameCollator.compare(first.nombre, second.nombre) || first.id - second.id).map((category) => <TouchableOpacity key={category.id} style={styles.categoryButton} onPress={() => setSelectedCategory(category)}><Text style={styles.categoryText}>{category.nombre}</Text></TouchableOpacity>)}
           </View>
         </View>}
         <Text style={styles.sectionTitle}>Detalle de la cuenta</Text>
@@ -803,7 +846,11 @@ export default function MesaScreen() {
           <ScrollView contentContainerStyle={styles.configContent}>
             {configProduct?.preparacion && <View>
               <Text style={styles.configSectionTitle}>Ingredientes principales</Text>
-              {productoIngredientes.filter((relation) => relation.id_producto === configProduct.id).map((relation) => {
+              {productoIngredientes.filter((relation) => relation.id_producto === configProduct.id).slice().sort((first, second) => {
+                const firstName = ingredientes.find((item) => item.id === first.id_ingrediente)?.nombre || '';
+                const secondName = ingredientes.find((item) => item.id === second.id_ingrediente)?.nombre || '';
+                return nameCollator.compare(firstName, secondName);
+              }).map((relation) => {
                 const ingredient = ingredientes.find((item) => item.id === relation.id_ingrediente);
                 if (!ingredient) return null;
                 const checked = configIngredients[ingredient.id] !== false;
@@ -813,21 +860,27 @@ export default function MesaScreen() {
                 </Pressable>;
               })}
             </View>}
-            {configGroups.map((group) => <View key={group.id} style={styles.optionGroup}>
-              <Text style={styles.configSectionTitle}>Seleccionar {group.nombre}</Text>
-              {group.opciones.map((option) => {
+            {[...configGroups].sort((first, second) => nameCollator.compare(first.nombre, second.nombre)).map((group) => <View key={group.id} style={styles.optionGroup}>
+              <Text style={styles.configSectionTitle}>Selecciona {group.nombre} (obligatorio)</Text>
+              {[...group.opciones].sort((first, second) => nameCollator.compare(first.nombre, second.nombre)).map((option) => {
                 const selected = configOptions[group.id] === option.id;
                 return <Pressable key={option.id} style={[styles.optionRow, selected && styles.optionRowSelected]} onPress={() => setConfigOptions((current) => ({ ...current, [group.id]: option.id }))}>
                   <View style={[styles.radio, selected && styles.radioSelected]} />
                   <Text style={styles.optionName}>{option.nombre}</Text>
                 </Pressable>;
               })}
+              {group.opciones.length === 0 && <Text style={styles.productDescription}>Este grupo no tiene opciones activas.</Text>}
             </View>)}
           </ScrollView>
           <View style={styles.configActions}>
             <TouchableOpacity style={styles.secondaryButton} onPress={() => setConfigProduct(null)} disabled={saving}><Text style={styles.cancelText}>Cancelar</Text></TouchableOpacity>
             <TouchableOpacity style={styles.closeButton} onPress={() => {
               if (!configProduct) return;
+              const missingGroup = configGroups.find((group) => group.opciones.length > 0 && !configOptions[group.id]);
+              if (missingGroup) {
+                Alert.alert('Falta seleccionar una opción', `Selecciona una opción para ${missingGroup.nombre}.`);
+                return;
+              }
               addProduct(configProduct, configQuantity, configIngredients, configGroups, configOptions);
             }} disabled={saving}><Text style={styles.closeText}>{saving ? 'Guardando...' : 'Guardar'}</Text></TouchableOpacity>
           </View>

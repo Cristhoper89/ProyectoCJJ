@@ -56,6 +56,21 @@
 
 }
 
+.login-legal-links{
+    margin-top:22px;
+    color:var(--color-text-secondary);
+    font-size:12px;
+    text-align:center;
+}
+
+.login-legal-links a{
+    color:var(--color-primary);
+}
+
+.login-legal-links span{
+    padding:0 8px;
+}
+
 .logo{
 
     width:90px;

@@ -38,6 +38,8 @@ const escapeHtml = (value: string) => value
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&#39;');
 
+const nameCollator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
+
 export default function ConfiguracionMesasScreen() {
   const [mesas, setMesas] = useState<Mesa[]>([]);
   const [search, setSearch] = useState('');
@@ -73,6 +75,10 @@ export default function ConfiguracionMesasScreen() {
   const visibleMesas = useMemo(() => mesas.filter((mesa) => {
     const matchesSearch = (mesa.nombre || `Mesa ${mesa.id}`).toLowerCase().includes(search.trim().toLowerCase());
     return matchesSearch && (filter === 'todas' || mesa.tipo === filter);
+  }).sort((first, second) => {
+    const firstName = first.nombre || (first.tipo === 'barra' ? 'Barra' : `Mesa ${first.id}`);
+    const secondName = second.nombre || (second.tipo === 'barra' ? 'Barra' : `Mesa ${second.id}`);
+    return nameCollator.compare(firstName, secondName) || first.id - second.id;
   }), [filter, mesas, search]);
 
   const openCreate = () => {

@@ -220,7 +220,7 @@ function mesasVisibles() {
         const coincideBusqueda = nombre.includes(texto);
         const coincideTipo = estado.filtro === "todas" || mesa.tipo === estado.filtro;
         return coincideBusqueda && coincideTipo;
-    });
+    }).sort((a, b) => nombreMesa(a).localeCompare(nombreMesa(b), "es", { sensitivity: "base", numeric: true }) || a.id - b.id);
 }
 
 function renderizarResumen() {
