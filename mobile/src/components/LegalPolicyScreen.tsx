@@ -5,8 +5,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft } from 'lucide-react-native';
 
 type PolicyName = 'privacy' | 'cookies';
+type PolicyContent = {
+  title: string;
+  subtitle: string;
+  sections: { title: string; body: string }[];
+  note?: string;
+};
 
-const policies = {
+const policies: Record<PolicyName, PolicyContent> = {
   privacy: {
     title: 'Política de privacidad',
     subtitle: 'Tratamiento de datos personales · Colombia',
@@ -63,14 +69,8 @@ const policies = {
         body: 'Si se incorporan cookies no esenciales o tecnologías nuevas, actualizaremos esta política y habilitaremos los avisos y controles de consentimiento necesarios cuando corresponda. Para consultas: cristhopercamargo89@gmail.com.',
       },
     ],
-    note: 'Antes de publicar, verifica los recursos y servicios de terceros del dominio desplegado. Actualiza esta política si agregas analítica, publicidad, mapas, pagos u otras tecnologías de seguimiento.',
   },
-} satisfies Record<PolicyName, {
-  title: string;
-  subtitle: string;
-  sections: { title: string; body: string }[];
-  note: string;
-}>;
+};
 
 export default function LegalPolicyScreen({ policy }: { policy: PolicyName }) {
   const router = useRouter();
@@ -102,7 +102,7 @@ export default function LegalPolicyScreen({ policy }: { policy: PolicyName }) {
             <Text style={styles.body}>{section.body}</Text>
           </View>
         ))}
-        <Text style={styles.note}>{content.note}</Text>
+        {content.note && <Text style={styles.note}>{content.note}</Text>}
       </ScrollView>
     </SafeAreaView>
   );
