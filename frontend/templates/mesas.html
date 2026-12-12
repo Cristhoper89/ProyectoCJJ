@@ -469,6 +469,15 @@
 
 
                 <div class="pedido-acciones">
+                    <button
+                        type="button"
+                        class="btn-resumen"
+                        id="btnResumenMesa"
+                        title="Ver resumen de la mesa"
+                        aria-label="Ver resumen de la mesa"
+                    >
+                        <i data-lucide="clipboard-list"></i>
+                    </button>
 
                     <button
                         type="button"
@@ -516,6 +525,26 @@
 
 </div>
 
+<div
+    class="modal-overlay"
+    id="resumenMesaModal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="resumenMesaTitulo"
+>
+    <section class="summary-modal">
+        <header class="summary-modal-header">
+            <div>
+                <h2 id="resumenMesaTitulo">Resumen de la mesa</h2>
+                <p id="resumenMesaCantidad"></p>
+            </div>
+            <button type="button" class="modal-close" id="cerrarResumenMesa" aria-label="Cerrar resumen">
+                <i data-lucide="x"></i>
+            </button>
+        </header>
+        <div class="summary-modal-list" id="resumenMesaItems"></div>
+    </section>
+</div>
 
 <!-- ====================================================== -->
 <!-- MODAL CONFIRMACIÓN (CANCELAR PEDIDO) -->

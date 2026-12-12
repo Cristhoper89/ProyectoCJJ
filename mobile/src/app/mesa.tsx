@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, ImageBackground, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import * as Print from 'expo-print';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, Clock3, Minus, Plus, Printer, Trash2, TriangleAlert, X } from 'lucide-react-native';
+import { ChevronLeft, ClipboardList, Clock3, Minus, Plus, Printer, Trash2, TriangleAlert, X } from 'lucide-react-native';
 import HeaderNavbar from '../components/HeaderNavbar';
 import { API_URL, apiRequest, getAccessToken } from '../constants/api';
 
@@ -54,6 +54,7 @@ export default function MesaScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showCancelConfirmation, setShowCancelConfirmation] = useState(false);
+  const [summaryVisible, setSummaryVisible] = useState(false);
   const [error, setError] = useState('');
   const [userRole, setUserRole] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ title: string; message: string } | null>(null);
@@ -187,6 +188,20 @@ export default function MesaScreen() {
     const secondName = productos.find((product) => product.id === second.id_producto)?.nombre || `Producto ${second.id_producto}`;
     return nameCollator.compare(firstName, secondName) || first.id - second.id;
   }), [mesaConsumos, productos]);
+  const summaryItems = useMemo(() => {
+    const items = new Map<number, { name: string; quantity: number }>();
+    lineas.forEach((line) => {
+      if (typeof line.id_producto !== 'number') return;
+      const name = productos.find((product) => product.id === line.id_producto)?.nombre || `Producto ${line.id_producto}`;
+      const item = items.get(line.id_producto) || { name, quantity: 0 };
+      item.quantity += Number(line.cantidad) || 0;
+      items.set(line.id_producto, item);
+    });
+    return [...items.entries()]
+      .map(([id, item]) => ({ id, ...item }))
+      .sort((first, second) => nameCollator.compare(first.name, second.name) || first.id - second.id);
+  }, [lineas, productos]);
+  const summaryUnits = summaryItems.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = lineas.reduce((sum, line) => sum + (Number(line.subtotal) || 0), 0);
   const total = subtotal + propina + Math.max(0, Number(domicilio) || 0);
   const tipPercent = Number(configuracion?.valor_propina) || 0;
@@ -236,6 +251,7 @@ export default function MesaScreen() {
       ? [...movimientos].filter((movimiento) => movimiento.id_mesa === mesa.id).slice(-1)[0] || null
       : null;
     setSelectedMesa(mesa); setSelectedMovimiento(currentMovement); setSelectedCategory(null);
+    setSummaryVisible(false);
     setAutoTip(configuracion?.propina === true && mesa.tipo !== 'barra'); setDiscountInput('');
     setPropina(Number(currentMovement?.propina) || 0); setDomicilio(String(Number(currentMovement?.domicilio) || 0));
   };
@@ -689,8 +705,8 @@ export default function MesaScreen() {
       ListEmptyComponent={<View style={styles.empty}><Text style={styles.emptyText}>No hay mesas registradas.</Text></View>}
     />}
 
-    <Modal visible={!!selectedMesa} animationType="slide" onRequestClose={() => setSelectedMesa(null)}><SafeAreaView style={styles.modal}>
-      <View style={styles.modalHeader}><View><Text style={styles.modalKicker}>CUENTA</Text><Text style={styles.modalTitle}>{selectedMesa?.nombre || (selectedMesa?.tipo === 'barra' ? 'Barra' : `Mesa ${selectedMesa?.id}`)}</Text></View><Pressable onPress={() => { setSelectedMesa(null); setSelectedMovimiento(null); }}><X color="#F5EBDD" size={25} /></Pressable></View>
+    <Modal visible={!!selectedMesa} animationType="slide" onRequestClose={() => { setSummaryVisible(false); setSelectedMesa(null); }}><SafeAreaView style={styles.modal}>
+      <View style={styles.modalHeader}><View><Text style={styles.modalKicker}>CUENTA</Text><Text style={styles.modalTitle}>{selectedMesa?.nombre || (selectedMesa?.tipo === 'barra' ? 'Barra' : `Mesa ${selectedMesa?.id}`)}</Text></View><Pressable onPress={() => { setSummaryVisible(false); setSelectedMesa(null); setSelectedMovimiento(null); }}><X color="#F5EBDD" size={25} /></Pressable></View>
       <View style={styles.activeTime}><Clock3 size={15} color="#F0B35A" /><Text style={styles.activeTimeText}>{elapsed(selectedMesa?.hora_inicio)}</Text></View>
       {selectedMesa?.tipo === 'barra' && <View style={styles.movementSection}>
         <View style={styles.movementHeader}>
@@ -814,8 +830,32 @@ export default function MesaScreen() {
         </View>
         <View style={styles.totals}><Text style={styles.totalLine}>Subtotal <Text style={styles.amount}>{money(subtotal)}</Text></Text><View style={styles.editLine}><Text style={styles.totalLine}>{configuracion?.propina && selectedMesa?.tipo !== 'barra' ? `Propina (${tipPercent}%)` : 'Propina manual'}</Text><TextInput style={styles.moneyInput} keyboardType="numeric" value={String(propina)} onChangeText={(value) => { setAutoTip(false); setPropina(Number(value) || 0); }} /><TouchableOpacity onPress={() => { setAutoTip(false); setPropina(0); }}><Trash2 size={17} color="#D98672" /></TouchableOpacity></View><View style={styles.editLine}><Text style={styles.totalLine}>Domicilio</Text><TextInput style={styles.moneyInput} keyboardType="numeric" value={domicilio} onChangeText={setDomicilio} /></View><View style={styles.grandTotal}><Text style={styles.grandLabel}>TOTAL A PAGAR</Text><Text style={styles.grandAmount}>{money(total)}</Text></View></View>
       </ScrollView>
-      <View style={styles.actions}><View style={styles.actionRow}><TouchableOpacity style={styles.secondaryButton} onPress={cancelOrder} disabled={saving}><Text style={styles.cancelText}>Cancelar</Text></TouchableOpacity>{canManageBill && <TouchableOpacity style={styles.printButton} onPress={printBill} disabled={saving}><Printer size={18} color="#251D17" /><Text style={styles.printText}>Imprimir cuenta</Text></TouchableOpacity>}</View>{canManageBill && <TouchableOpacity style={styles.closeButton} onPress={() => saveBill(true)} disabled={saving}><Text style={styles.closeText}>{saving ? 'Guardando...' : 'Finalizar cuenta'}</Text></TouchableOpacity>}</View>
+      <View style={styles.actions}><View style={styles.actionRow}><TouchableOpacity style={styles.secondaryButton} onPress={cancelOrder} disabled={saving}><Text style={styles.cancelText}>Cancelar</Text></TouchableOpacity>{canManageBill && <TouchableOpacity style={styles.printButton} onPress={printBill} disabled={saving}><Printer size={18} color="#251D17" /><Text style={styles.printText}>Imprimir cuenta</Text></TouchableOpacity>}<TouchableOpacity style={styles.summaryButton} onPress={() => setSummaryVisible(true)} accessibilityRole="button" accessibilityLabel="Ver resumen de la mesa"><ClipboardList size={20} color="#F0B35A" /></TouchableOpacity></View>{canManageBill && <TouchableOpacity style={styles.closeButton} onPress={() => saveBill(true)} disabled={saving}><Text style={styles.closeText}>{saving ? 'Guardando...' : 'Finalizar cuenta'}</Text></TouchableOpacity>}</View>
     </SafeAreaView></Modal>
+    <Modal visible={summaryVisible} transparent animationType="fade" onRequestClose={() => setSummaryVisible(false)}>
+      <View style={styles.summaryBackdrop}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => setSummaryVisible(false)} accessibilityLabel="Cerrar resumen" />
+        <View style={styles.summaryCard}>
+          <View style={styles.summaryHeader}>
+            <View style={styles.summaryHeading}>
+              <Text style={styles.summaryTitle}>Resumen · {selectedMesa?.nombre || (selectedMesa?.tipo === 'barra' ? 'Barra' : `Mesa ${selectedMesa?.id}`)}</Text>
+              <Text style={styles.summarySubtitle}>{summaryItems.length} productos · {summaryUnits} unidades</Text>
+            </View>
+            <Pressable onPress={() => setSummaryVisible(false)} accessibilityRole="button" accessibilityLabel="Cerrar resumen">
+              <X size={22} color="#F5EBDD" />
+            </Pressable>
+          </View>
+          <ScrollView style={styles.summaryList}>
+            {summaryItems.length === 0
+              ? <Text style={styles.summaryEmpty}>Aún no hay productos en esta mesa.</Text>
+              : summaryItems.map((item) => <View key={item.id} style={styles.summaryRow}>
+                <Text style={styles.summaryName}>{item.name}</Text>
+                <Text style={styles.summaryQuantity}>× {item.quantity}</Text>
+              </View>)}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
     <Modal visible={showCancelConfirmation} transparent animationType="fade" onRequestClose={() => setShowCancelConfirmation(false)}>
       <View style={styles.cancelConfirmBackdrop}>
         <View style={styles.cancelConfirmCard}>
@@ -898,6 +938,18 @@ export default function MesaScreen() {
 }
 
 const styles = StyleSheet.create({
+  summaryBackdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: 'rgba(0,0,0,0.72)' },
+  summaryCard: { width: '100%', maxWidth: 480, maxHeight: '75%', overflow: 'hidden', backgroundColor: '#32281F', borderWidth: 1, borderColor: '#604D3A', borderRadius: 14 },
+  summaryHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, padding: 18, borderBottomWidth: 1, borderBottomColor: '#45382E' },
+  summaryHeading: { flex: 1 },
+  summaryTitle: { color: '#F5EBDD', fontSize: 18, fontWeight: '800' },
+  summarySubtitle: { color: '#C9B9A9', fontSize: 12, marginTop: 5 },
+  summaryList: { paddingHorizontal: 18 },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 14, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: '#45382E' },
+  summaryName: { flex: 1, color: '#F5EBDD', fontSize: 14 },
+  summaryQuantity: { color: '#F0B35A', fontSize: 14, fontWeight: '800' },
+  summaryEmpty: { color: '#C9B9A9', fontSize: 13, paddingVertical: 18 },
+  summaryButton: { width: 46, height: 46, flex: 0, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#604D3A', borderRadius: 7, backgroundColor: '#2D2620' },
   noticeBackdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.72)' },
   noticeCard: { width: '88%', maxWidth: 500, backgroundColor: '#32281F', borderWidth: 1, borderColor: '#604D3A', borderRadius: 18, padding: 28, alignItems: 'center' },
   noticeIcon: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', marginBottom: 18, backgroundColor: '#604332' },

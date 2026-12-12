@@ -64,6 +64,12 @@ const pagosMixtosInputs = {
 const btnCancelarPedido = document.getElementById("btnCancelarPedido");
 const btnImprimirCuenta = document.getElementById("btnImprimirCuenta");
 const btnFinalizarCuenta = document.getElementById("btnFinalizarCuenta");
+const btnResumenMesa = document.getElementById("btnResumenMesa");
+const resumenMesaModal = document.getElementById("resumenMesaModal");
+const resumenMesaTitulo = document.getElementById("resumenMesaTitulo");
+const resumenMesaCantidad = document.getElementById("resumenMesaCantidad");
+const resumenMesaItems = document.getElementById("resumenMesaItems");
+const cerrarResumenMesa = document.getElementById("cerrarResumenMesa");
 
 const confirmarModal = document.getElementById("confirmarModal");
 const cancelarConfirmar = document.getElementById("cancelarConfirmar");
@@ -311,6 +317,38 @@ function lineasDeMovimiento(idMov) {
 
 function lineasMesaActual() {
     return lineasDeMovimiento(movimientoActivoId());
+}
+
+function abrirResumenMesa() {
+    if (!mesaActual) { return; }
+
+    const resumen = new Map();
+    lineasMesaActual().forEach(linea => {
+        const producto = productos.find(item => item.id === linea.id_producto);
+        const nombre = producto ? producto.nombre : `Producto ${linea.id_producto}`;
+        const actual = resumen.get(linea.id_producto) || { nombre, cantidad: 0 };
+        actual.cantidad += Number(linea.cantidad) || 0;
+        resumen.set(linea.id_producto, actual);
+    });
+
+    const items = [...resumen.entries()]
+        .sort((a, b) => compararNombres(a[1].nombre, b[1].nombre))
+        .map(([id, item]) => ({ id, ...item }));
+    const unidades = items.reduce((total, item) => total + item.cantidad, 0);
+
+    resumenMesaTitulo.textContent = `Resumen · ${nombreMesa(mesaActual)}`;
+    resumenMesaCantidad.textContent = `${items.length} productos · ${unidades} unidades`;
+    resumenMesaItems.innerHTML = items.length
+        ? items.map(item => `
+            <div class="summary-modal-row">
+                <span>${esc(item.nombre)}</span>
+                <strong>× ${item.cantidad}</strong>
+            </div>
+        `).join("")
+        : '<p class="summary-modal-empty">Aún no hay productos en esta mesa.</p>';
+
+    resumenMesaModal.classList.add("active");
+    lucide.createIcons();
 }
 
 function totalMovimiento(movimiento) {
@@ -898,6 +936,7 @@ function abrirPedido(mesaId) {
 
 function cerrarPedidoFn() {
     pedidoModal.classList.remove("active");
+    resumenMesaModal.classList.remove("active");
     mesaActual = null;
     movimientoActual = null;
     propinaAutomatica = false;
@@ -2024,6 +2063,12 @@ mesasTable.addEventListener("keydown", event => {
 
 pedidoModal.addEventListener("click", event => {
     if (event.target === pedidoModal) { cerrarPedidoFn(); mostrarMesas(filtroMesas()); }
+});
+
+btnResumenMesa.addEventListener("click", abrirResumenMesa);
+cerrarResumenMesa.addEventListener("click", () => resumenMesaModal.classList.remove("active"));
+resumenMesaModal.addEventListener("click", event => {
+    if (event.target === resumenMesaModal) { resumenMesaModal.classList.remove("active"); }
 });
 
 cuentaModal.addEventListener("click", event => {

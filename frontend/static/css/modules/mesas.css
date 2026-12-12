@@ -58,7 +58,8 @@ body {
 .btn-primary,
 .btn-secondary,
 .btn-danger,
-.btn-imprimir {
+.btn-imprimir,
+.btn-resumen {
 
     border: none;
     border-radius: 8px;
@@ -556,6 +557,81 @@ body {
 .modal-overlay.active {
 
     display: flex;
+
+}
+
+.summary-modal {
+
+    width: min(460px, 100%);
+    max-height: min(75vh, 620px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #32281F;
+    border: 1px solid #604D3A;
+    border-radius: 14px;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, .45);
+
+}
+
+.summary-modal-header {
+
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px 22px 14px;
+    border-bottom: 1px solid #45382E;
+
+}
+
+.summary-modal-header h2 {
+
+    margin: 0;
+    color: #F5F5F5;
+    font-size: 19px;
+
+}
+
+.summary-modal-header p {
+
+    margin: 5px 0 0;
+    color: #B8B1A8;
+    font-size: 12px;
+
+}
+
+.summary-modal-list {
+
+    overflow-y: auto;
+    padding: 8px 22px 18px;
+
+}
+
+.summary-modal-row {
+
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid #45382E;
+    color: #F5F5F5;
+    font-size: 14px;
+
+}
+
+.summary-modal-row strong {
+
+    flex: 0 0 auto;
+    color: #D8A85B;
+
+}
+
+.summary-modal-empty {
+
+    padding: 12px 0;
+    color: #B8B1A8;
+    font-size: 13px;
 
 }
 
@@ -1559,8 +1635,28 @@ body {
 .pedido-acciones .btn-primary,
 .pedido-acciones .btn-imprimir {
 
-    flex: 1 1 130px;
+    flex: 1 1 105px;
     min-width: 0;
+
+}
+
+.pedido-acciones .btn-resumen {
+
+    flex: 0 0 42px;
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    padding: 0;
+    border: 1px solid #604D3A;
+    border-radius: 8px;
+    background: #2D2620;
+    color: #D8A85B;
+
+}
+
+.pedido-acciones .btn-resumen:hover {
+
+    background: #3A3028;
 
 }
 
