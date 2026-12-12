@@ -1394,7 +1394,7 @@ function renderConfigCuerpo() {
     configGrupos.slice().sort((a, b) => compararNombres(a.nombre, b.nombre)).forEach(grupo => {
         partes.push(`
             <div>
-                <h3 class="config-seccion-titulo">Selecciona ${esc(grupo.nombre)} (obligatorio)</h3>
+                <h3 class="config-seccion-titulo">Seleccionar ${esc(grupo.nombre)} (opcional)</h3>
                 <div class="config-lista">
                     ${(grupo.opciones || []).slice().sort((a, b) => compararNombres(a.nombre, b.nombre)).map(opcion => {
                         const marcado = configOpciones[grupo.id] === opcion.id;
@@ -1487,13 +1487,6 @@ configCuerpo.addEventListener("click", event => {
 
 btnGuardarConfig.addEventListener("click", async () => {
     if (!configProducto) { return; }
-    const grupoPendiente = configGrupos.find(grupo => (
-        (grupo.opciones || []).length > 0 && !configOpciones[grupo.id]
-    ));
-    if (grupoPendiente) {
-        mostrarAviso("Falta seleccionar una opción", `Selecciona una opción para ${grupoPendiente.nombre}.`);
-        return;
-    }
     const producto = configProducto;
     const cantidad = configCantidad;
     const configuracion = {

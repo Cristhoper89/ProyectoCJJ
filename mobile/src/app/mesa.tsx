@@ -861,7 +861,7 @@ export default function MesaScreen() {
               })}
             </View>}
             {[...configGroups].sort((first, second) => nameCollator.compare(first.nombre, second.nombre)).map((group) => <View key={group.id} style={styles.optionGroup}>
-              <Text style={styles.configSectionTitle}>Selecciona {group.nombre} (obligatorio)</Text>
+              <Text style={styles.configSectionTitle}>Selecciona {group.nombre} (opcional)</Text>
               {[...group.opciones].sort((first, second) => nameCollator.compare(first.nombre, second.nombre)).map((option) => {
                 const selected = configOptions[group.id] === option.id;
                 return <Pressable key={option.id} style={[styles.optionRow, selected && styles.optionRowSelected]} onPress={() => setConfigOptions((current) => ({ ...current, [group.id]: option.id }))}>
@@ -876,11 +876,6 @@ export default function MesaScreen() {
             <TouchableOpacity style={styles.secondaryButton} onPress={() => setConfigProduct(null)} disabled={saving}><Text style={styles.cancelText}>Cancelar</Text></TouchableOpacity>
             <TouchableOpacity style={styles.closeButton} onPress={() => {
               if (!configProduct) return;
-              const missingGroup = configGroups.find((group) => group.opciones.length > 0 && !configOptions[group.id]);
-              if (missingGroup) {
-                Alert.alert('Falta seleccionar una opción', `Selecciona una opción para ${missingGroup.nombre}.`);
-                return;
-              }
               addProduct(configProduct, configQuantity, configIngredients, configGroups, configOptions);
             }} disabled={saving}><Text style={styles.closeText}>{saving ? 'Guardando...' : 'Guardar'}</Text></TouchableOpacity>
           </View>
